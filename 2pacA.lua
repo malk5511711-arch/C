@@ -2001,7 +2001,7 @@ local function sendMessage()
 		addMessageToUI("2pac chat", "الدردشة مقفلة أو أنت مكتوم.", "#ff6b6b")
 		return
 	end
-	if slowModeSeconds > 0 and not isStaff then
+	if slowModeSeconds > 0 then
 		local rem = slowModeSeconds - (tick() - lastPublicMsgTick)
 		if rem > 0 then
 			showNiceToast("⏳ انتظر " .. string.format("%.1f", rem) .. " ثانية (مضاد سبام)", Color3.fromRGB(255, 209, 102))
@@ -2477,7 +2477,7 @@ do
 		local waitLbl = Instance.new("TextLabel", searchResultsList)
 		waitLbl.Size = UDim2.new(1, 0, 0, 28)
 		waitLbl.BackgroundTransparency = 1
-		waitLbl.Text = "⏳ جاري البحث عن صوتيات مفتوحة: " .. q .. "..."
+		waitLbl.Text = "⏳ جاري البحث عن: " .. q .. "..."
 		waitLbl.TextColor3 = Color3.fromRGB(255, 209, 102)
 		waitLbl.Font = Enum.Font.GothamBold
 		waitLbl.TextSize = 11.5
@@ -2486,24 +2486,29 @@ do
 		task.spawn(function()
 			local encoded = HttpService:UrlEncode(q)
 			local found = {}
-
-			local u1 = "https://search." .. "roproxy" .. ".com/catalog/json?CatalogContext=2&Category=9&CreatorTargetId=1&Keyword=" .. encoded .. "&ResultsPerPage=25"
-			local r1 = sendRequest(u1, "GET")
-			if type(r1) == "table" then
-				for _, it in ipairs(r1) do
-					if it.AssetId and it.Name then
-						table.insert(found, { id = tostring(it.AssetId), name = tostring(it.Name) })
-					end
+			local urls = {
+				"https://search." .. "roproxy" .. ".com/catalog/json?CatalogContext=2&Category=9&CreatorTargetId=1&Keyword=" .. encoded .. "&ResultsPerPage=25",
+				"https://apis." .. "roproxy" .. ".com/toolbox-service/v1/marketplace/10?creatorTargetId=1&keyword=" .. encoded .. "&limit=25"
+			}
+			for _, u in ipairs(urls) do
+				if #found > 0 then break end
+				local ok, raw = pcall(function() return game:HttpGet(u, true) end)
+				if not ok or not raw or raw == "" then
+					local r = sendRequest(u, "GET")
+					if type(r) == "table" then raw = HttpService:JSONEncode(r) end
 				end
-			end
-
-			if #found == 0 then
-				local u2 = "https://apis." .. "roproxy" .. ".com/toolbox-service/v1/marketplace/10?creatorTargetId=1&keyword=" .. encoded .. "&limit=25"
-				local r2 = sendRequest(u2, "GET")
-				if type(r2) == "table" and type(r2.data) == "table" then
-					for _, it in ipairs(r2.data) do
-						if it.id then
-							table.insert(found, { id = tostring(it.id), name = tostring(it.name or ("Track #" .. tostring(it.id))) })
+				if raw and raw ~= "" then
+					local dOk, data = pcall(function() return HttpService:JSONDecode(raw) end)
+					if dOk and type(data) == "table" then
+						local list = data.data or data
+						if type(list) == "table" then
+							for _, it in ipairs(list) do
+								local aid = it.AssetId or it.id
+								local aname = it.Name or it.name
+								if aid and aname then
+									table.insert(found, { id = tostring(aid), name = tostring(aname) })
+								end
+							end
 						end
 					end
 				end
@@ -2532,7 +2537,7 @@ do
 				local noLbl = Instance.new("TextLabel", searchResultsList)
 				noLbl.Size = UDim2.new(1, 0, 0, 34)
 				noLbl.BackgroundTransparency = 1
-				noLbl.Text = "ماكو نتائج مفتوحة لهذا الاسم، جرّب كلمة إنجليزية ثانية"
+				noLbl.Text = "اكتب رقم ID الأغنية أو جرّب كلمة بحث أخرى"
 				noLbl.TextColor3 = Color3.fromRGB(255, 107, 107)
 				noLbl.Font = Enum.Font.Gotham
 				noLbl.TextSize = 11
