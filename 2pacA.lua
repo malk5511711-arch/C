@@ -2371,6 +2371,19 @@ do
 	mySound.Looped = true
 	mySound.Volume = 1.5
 
+	local VERIFIED_TRACKS = {
+		{ name = "Indila - Love Story (Orchestral)", id = "1837879082" },
+		{ name = "I'm So In Love With You", id = "1848354536" },
+		{ name = "Jennifer Lopez - On The Floor", id = "1846458016" },
+		{ name = "Shakira - Waka Waka", id = "1845756489" },
+		{ name = "Phonk Drift - Bass Boosted", id = "9045766377" },
+		{ name = "Chill Lo-Fi Beats", id = "1841647093" },
+		{ name = "Epic Sad Violin / Emotional", id = "1837849285" },
+		{ name = "Cyberpunk / Synthwave Night", id = "1846368080" },
+		{ name = "Arabian Desert / Oud Vibes", id = "1838667168" },
+		{ name = "Raining Tacos (Classic)", id = "142376088" }
+	}
+
 	local msqTitle = Instance.new("TextLabel", msqWin)
 	msqTitle.Size = UDim2.new(1, -40, 0, 30)
 	msqTitle.Position = UDim2.new(0, 14, 0, 4)
@@ -2451,6 +2464,11 @@ do
 		mySound.TimePosition = 0
 		mySound:Play()
 		syncMyExtrasToFirebase()
+		if idToken and titleStr and tostring(titleStr) ~= "" then
+			task.spawn(function()
+				sendRequest(DB_URL .. "/shared_songs/" .. cleanId .. ".json?auth=" .. idToken, "PUT", { name = tostring(titleStr), id = cleanId })
+			end)
+		end
 		showNiceToast("🎵 يشتغل الآن: " .. tostring(titleStr or cleanId), Color3.fromRGB(0, 210, 180))
 	end
 
@@ -2460,6 +2478,23 @@ do
 		syncMyExtrasToFirebase()
 		showNiceToast("⏹️ تم إيقاف الأغنية", Color3.fromRGB(255, 107, 107))
 	end)
+
+	local function addSongResultRow(trackId, trackName)
+		local btn = Instance.new("TextButton", searchResultsList)
+		btn.Size = UDim2.new(1, -6, 0, 34)
+		btn.BackgroundColor3 = Color3.fromRGB(28, 32, 44)
+		btn.Text = "  🔊 " .. tostring(trackName)
+		btn.TextColor3 = Color3.new(1, 1, 1)
+		btn.Font = Enum.Font.GothamBold
+		btn.TextSize = 11.5
+		btn.TextXAlignment = Enum.TextXAlignment.Left
+		btn.TextTruncate = Enum.TextTruncate.AtEnd
+		btn.ZIndex = 29
+		Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 7)
+		btn.MouseButton1Click:Connect(function()
+			playSharedSong(trackId, trackName)
+		end)
+	end
 
 	local function doGlobalSongSearch()
 		local q = tostring(ytSearchBox.Text or "")
@@ -2474,41 +2509,55 @@ do
 			return
 		end
 
+		local ql = string.lower(q)
+		local seenIds = {}
+		local hitsCount = 0
+
+		for _, item in ipairs(VERIFIED_TRACKS) do
+			if string.find(string.lower(item.name), ql, 1, true) then
+				seenIds[item.id] = true
+				hitsCount = hitsCount + 1
+				addSongResultRow(item.id, item.name)
+			end
+		end
+
 		local waitLbl = Instance.new("TextLabel", searchResultsList)
-		waitLbl.Size = UDim2.new(1, 0, 0, 28)
+		waitLbl.Size = UDim2.new(1, 0, 0, 24)
 		waitLbl.BackgroundTransparency = 1
-		waitLbl.Text = "⏳ جاري البحث عن: " .. q .. "..."
+		waitLbl.Text = "⏳ جاري جلب نتائج إضافية..."
 		waitLbl.TextColor3 = Color3.fromRGB(255, 209, 102)
 		waitLbl.Font = Enum.Font.GothamBold
-		waitLbl.TextSize = 11.5
+		waitLbl.TextSize = 11
 		waitLbl.ZIndex = 28
 
 		task.spawn(function()
-			local encoded = HttpService:UrlEncode(q)
-			local found = {}
-			local urls = {
-				"https://search." .. "roproxy" .. ".com/catalog/json?CatalogContext=2&Category=9&CreatorTargetId=1&Keyword=" .. encoded .. "&ResultsPerPage=25",
-				"https://apis." .. "roproxy" .. ".com/toolbox-service/v1/marketplace/10?creatorTargetId=1&keyword=" .. encoded .. "&limit=25"
-			}
-			for _, u in ipairs(urls) do
-				if #found > 0 then break end
-				local ok, raw = pcall(function() return game:HttpGet(u, true) end)
-				if not ok or not raw or raw == "" then
-					local r = sendRequest(u, "GET")
-					if type(r) == "table" then raw = HttpService:JSONEncode(r) end
-				end
-				if raw and raw ~= "" then
-					local dOk, data = pcall(function() return HttpService:JSONDecode(raw) end)
-					if dOk and type(data) == "table" then
-						local list = data.data or data
-						if type(list) == "table" then
-							for _, it in ipairs(list) do
-								local aid = it.AssetId or it.id
-								local aname = it.Name or it.name
-								if aid and aname then
-									table.insert(found, { id = tostring(aid), name = tostring(aname) })
-								end
+			if idToken then
+				local cloudSongs = fastGetJson(DB_URL .. "/shared_songs.json?auth=" .. idToken)
+				if type(cloudSongs) == "table" then
+					for sid, sInfo in pairs(cloudSongs) do
+						if type(sInfo) == "table" and sInfo.name and not seenIds[tostring(sid)] then
+							if string.find(string.lower(tostring(sInfo.name)), ql, 1, true) then
+								seenIds[tostring(sid)] = true
+								hitsCount = hitsCount + 1
+								addSongResultRow(tostring(sid), tostring(sInfo.name))
 							end
+						end
+					end
+				end
+			end
+
+			local encoded = HttpService:UrlEncode(q)
+			local u = "https://search." .. "roproxy" .. ".com/catalog/json?CatalogContext=2&Category=9&Keyword=" .. encoded .. "&ResultsPerPage=20"
+			local ok, raw = pcall(function() return game:HttpGet(u, true) end)
+			if ok and raw and raw ~= "" then
+				local dOk, data = pcall(function() return HttpService:JSONDecode(raw) end)
+				if dOk and type(data) == "table" then
+					for _, it in ipairs(data) do
+						local aid = it.AssetId and tostring(it.AssetId)
+						if aid and it.Name and not seenIds[aid] then
+							seenIds[aid] = true
+							hitsCount = hitsCount + 1
+							addSongResultRow(aid, tostring(it.Name))
 						end
 					end
 				end
@@ -2516,28 +2565,11 @@ do
 
 			if waitLbl then waitLbl:Destroy() end
 
-			if #found > 0 then
-				for _, tr in ipairs(found) do
-					local btn = Instance.new("TextButton", searchResultsList)
-					btn.Size = UDim2.new(1, -6, 0, 34)
-					btn.BackgroundColor3 = Color3.fromRGB(28, 32, 44)
-					btn.Text = "  🔊 " .. tr.name
-					btn.TextColor3 = Color3.new(1, 1, 1)
-					btn.Font = Enum.Font.GothamBold
-					btn.TextSize = 11.5
-					btn.TextXAlignment = Enum.TextXAlignment.Left
-					btn.TextTruncate = Enum.TextTruncate.AtEnd
-					btn.ZIndex = 29
-					Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 7)
-					btn.MouseButton1Click:Connect(function()
-						playSharedSong(tr.id, tr.name)
-					end)
-				end
-			else
+			if hitsCount == 0 then
 				local noLbl = Instance.new("TextLabel", searchResultsList)
 				noLbl.Size = UDim2.new(1, 0, 0, 34)
 				noLbl.BackgroundTransparency = 1
-				noLbl.Text = "اكتب رقم ID الأغنية أو جرّب كلمة بحث أخرى"
+				noLbl.Text = "ماكو نتائج لهذا الاسم، جرّب love story أو اكتب ID الأغنية"
 				noLbl.TextColor3 = Color3.fromRGB(255, 107, 107)
 				noLbl.Font = Enum.Font.Gotham
 				noLbl.TextSize = 11
