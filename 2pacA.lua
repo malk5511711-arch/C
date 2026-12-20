@@ -1100,158 +1100,178 @@ for idx, sn in ipairs({ { n = "👏 تصفيق حار", id = "1837849285" }, { n
 	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
 	b.MouseButton1Click:Connect(function() FN.playClickSound() FN.playNotifSound(1, "rbxassetid://" .. sn.id) end)
 end
-FN.fastGetJson = function(url)
-	local ok, raw = pcall(function() return game:HttpGet(url, true) end)
-	if ok and raw and raw ~= "" and raw ~= "null" then
-		local decOk, data = pcall(function() return HttpService:JSONDecode(raw) end)
-		if decOk then return data end
-	end
-	return nil
-end
-
-FN.pushToFirebase = function(msgText, targetUserId, colorHex, cmdType, cmdTarget, replyQuote, isGlobal, customSenderName, customDisplay)
-	if not STATE.idToken then return end
-	local serverChannel = isGlobal and "GLOBAL_STREAM_CHANNEL" or ((game.JobId ~= "" and game.JobId) or ("place_" .. tostring(game.PlaceId)))
-	local postUrl = DB_URL .. "/servers/" .. serverChannel .. "/messages.json?auth=" .. STATE.idToken
-	task.spawn(function()
-		local res = FN.sendRequest(postUrl, "POST", {
-			senderId = tostring(player.UserId), senderName = customSenderName or player.Name,
-			displayName = customDisplay or player.DisplayName, text = msgText or "",
-			targetId = targetUserId and tostring(targetUserId) or "ALL", colorHex = colorHex or "#ffd166",
-			avatarId = STATE.customAvatarId, cmdType = cmdType or "MSG", cmdTarget = cmdTarget or "",
-			level = STATE.level, clanTag = STATE.clanTag, partnerName = STATE.partnerName, time = os.time()
-		})
-		if res and res.name then STATE.seenMsgIds[res.name] = true end
-	end)
-end
-
-local function sendMessage()
-	STATE.lastTouchTick = tick()
-	local msg = tostring(UI.input.Text or "")
-	if msg:gsub("%s", "") == "" then return end
-	UI.input.Text = ""
-	if not STATE.idToken then FN.showNiceToast("⏳ جاري الاتصال بالسيرفر...", Color3.fromRGB(255, 209, 102)) return end
-
-	local myRole = getRole(player.Name)
-	local isStaff = isStaffRole(myRole)
-	local isDev = (myRole == "DEV")
-	local lowerMsg = string.lower(msg)
-
-	if string.sub(lowerMsg, 1, 4) == "/ai " then
-		local q = string.sub(msg, 5)
-		FN.addMessageToUI("🧠 سؤال لـ AI", q, "#64d2ff", myRole, player.UserId, STATE.customAvatarId)
-		FN.ask2pacAI(q, function(aiReply)
-			FN.addMessageToUI("🤖 2pac AI", aiReply, "#00e6c8", "DEV")
-			FN.pushToFirebase(aiReply, nil, "#00e6c8", "MSG", "", "", false, "2pac AI", "🤖 2pac AI")
-		end)
-		return
-	elseif string.sub(lowerMsg, 1, 9) == "/partner " then
-		local t = string.sub(msg, 10):gsub("%s", "")
-		FN.showNiceToast("💞 تم إرسال طلب شراكة إلى: " .. t, Color3.fromRGB(255, 110, 180))
-		FN.pushToFirebase(player.DisplayName, nil, "#ff6eb4", "PARTNER_REQ", t, "", false)
-		return
-	elseif lowerMsg == "/dice" then
-		STATE.dailyGamePlayed = true if FN.refreshQuestsUI then FN.refreshQuestsUI() end
-		local txt = "🎲 رمى " .. player.DisplayName .. " النرد وحصل على: (" .. tostring(math.random(1, 6)) .. ")!"
-		FN.addMessageToUI("🎮 ألعاب 2pac", txt, "#06d6a0", "DEV")
-		FN.pushToFirebase(txt, nil, "#06d6a0", "MSG", "", "", false, "2pac chat", "🎮 ألعاب 2pac")
-		return
-	elseif isStaff and string.sub(msg, 1, 1) == "/" then
-		if string.sub(lowerMsg, 1, 6) == "/2pac " then
-			local a = string.sub(msg, 7)
-			FN.showCenterAnnouncement(player.DisplayName, myRole, a)
-			FN.pushToFirebase(a, nil, "#ffffff", "ANNOUNCE", "", "", false)
-		elseif lowerMsg == "/clear" then FN.clearAllChatMessages() FN.pushToFirebase("", nil, "#ffd166", "CLEAR", "", "", false)
-		elseif isDev and string.sub(lowerMsg, 1, 6) == "/kick " then
-			local t, r = string.match(string.sub(msg, 7), "^(%S+)%s*(.*)$")
-			if t then FN.pushToFirebase(r ~= "" and r or "تم طردك", nil, "#ff6b6b", "KICK", t, "", false) end
-		elseif isDev and string.sub(lowerMsg, 1, 5) == "/ban " then
-			local t, r = string.match(string.sub(msg, 6), "^(%S+)%s*(.*)$")
-			if t and not isOwner(t) then
-				task.spawn(function() FN.sendRequest(DB_URL .. "/banned/" .. string.lower(t) .. ".json?auth=" .. STATE.idToken, "PUT", { reason = r ~= "" and r or "محظور" }) end)
-				FN.pushToFirebase("محظور", nil, "#ff4d6d", "KICK", t, "", true)
-			end
+do
+	FN.fastGetJson = function(url)
+		local ok, raw = pcall(function() return game:HttpGet(url, true) end)
+		if ok and raw and raw ~= "" and raw ~= "null" then
+			local decOk, data = pcall(function() return HttpService:JSONDecode(raw) end)
+			if decOk then return data end
 		end
-		return
+		return nil
 	end
 
-	STATE.dailyMsgsSent = STATE.dailyMsgsSent + 1
-	if FN.refreshQuestsUI then FN.refreshQuestsUI() end
-	STATE.xp, STATE.coins = STATE.xp + 20, STATE.coins + 5
-	if STATE.xp >= STATE.level * 100 then STATE.xp = 0 STATE.level = STATE.level + 1 STATE.coins = STATE.coins + 25 end
-	FN.updateTopStatsLabel()
-	FN.saveLocalSettings()
-
-	local st = NAME_STYLES[STATE.selectedStyleIndex] or NAME_STYLES[1]
-	local dName = formatRoleName(player.DisplayName, myRole, player.Name, STATE.level, STATE.clanTag, STATE.partnerName)
-	if STATE.activeChatMode == "PRIVATE_DM" and STATE.dmTargetUser then
-		FN.addMessageToUI("🔒 إلى " .. STATE.dmTargetUser.displayName, msg, "#ffd166", myRole, player.UserId, STATE.customAvatarId)
-		FN.pushToFirebase(msg, STATE.dmTargetUser.userId, st.hex, "MSG", "", "", true)
-	else
-		FN.addMessageToUI(dName, msg, st.hex, myRole, player.UserId, STATE.customAvatarId, "", player.Name)
-		FN.pushToFirebase(msg, nil, st.hex, "MSG", "", "", false)
+	FN.pushToFirebase = function(msgText, targetUserId, colorHex, cmdType, cmdTarget, replyQuote, isGlobal, customSenderName, customDisplay)
+		if not STATE.idToken then return end
+		local serverChannel = isGlobal and "GLOBAL_STREAM_CHANNEL" or ((game.JobId ~= "" and game.JobId) or ("place_" .. tostring(game.PlaceId)))
+		local postUrl = DB_URL .. "/servers/" .. serverChannel .. "/messages.json?auth=" .. STATE.idToken
+		task.spawn(function()
+			local res = FN.sendRequest(postUrl, "POST", {
+				senderId = tostring(player.UserId), senderName = customSenderName or player.Name,
+				displayName = customDisplay or player.DisplayName, text = msgText or "",
+				targetId = targetUserId and tostring(targetUserId) or "ALL", colorHex = colorHex or "#ffd166",
+				avatarId = STATE.customAvatarId, cmdType = cmdType or "MSG", cmdTarget = cmdTarget or "",
+				level = STATE.level, clanTag = STATE.clanTag, partnerName = STATE.partnerName, time = os.time()
+			})
+			if res and res.name then STATE.seenMsgIds[res.name] = true end
+		end)
 	end
-end
 
-UI.send.MouseButton1Click:Connect(sendMessage)
-UI.input.FocusLost:Connect(function(e) if e then sendMessage() end end)
-
-local function closeAllPopups(ex)
-	for _, w in ipairs({ msgsWindow, globalJoinWin, profileWin, cmdsWin, aboutWin, aurasWin, msqWin, danceWin, soundboardWin, aiWin, radarWin, camWin }) do
-		if w ~= ex then w.Visible = false end
+	local function closeAllPopups(ex)
+		for _, w in ipairs({ UI.msgsWindow, UI.globalJoinWin, UI.profileWin, UI.cmdsWin, UI.aboutWin, UI.aurasWin, UI.msqWin, UI.danceWin, UI.soundboardWin, UI.aiWin, UI.radarWin, UI.camWin }) do
+			if w and w ~= ex then w.Visible = false end
+		end
 	end
-end
 
-local function bindCircle(btn, win, extraFn)
-	btn.MouseButton1Click:Connect(function()
+	local function bindCircle(btn, win, extraFn)
+		if not btn or not win then return end
+		btn.MouseButton1Click:Connect(function()
+			FN.playClickSound()
+			UI.quickGridFrame.Visible = false
+			UI.menuCircleBtn.Text = "⚡"
+			closeAllPopups(win)
+			win.Visible = not win.Visible
+			if win.Visible and extraFn then extraFn() end
+		end)
+	end
+
+	UI.toggle.MouseButton1Click:Connect(function()
 		FN.playClickSound()
-		UI.quickGridFrame.Visible = false
-		UI.menuCircleBtn.Text = "⚡"
-		closeAllPopups(win)
-		win.Visible = not win.Visible
-		if win.Visible and extraFn then extraFn() end
+		UI.frame.Visible = not UI.frame.Visible
+		if UI.frame.Visible then FN.clearUnread2P() end
 	end)
+
+	UI.aiDockBtn.MouseButton1Click:Connect(function()
+		FN.playClickSound()
+		closeAllPopups(UI.aiWin)
+		UI.aiWin.Visible = not UI.aiWin.Visible
+	end)
+
+	UI.roomBtn.MouseButton1Click:Connect(function()
+		FN.playClickSound()
+		if STATE.activeChatMode == "PRIVATE_DM" then
+			STATE.dmTargetUser = nil
+			FN.setRoomBadge("SERVER_PUBLIC", "🌐 عام", Color3.fromRGB(100, 210, 255))
+		else
+			closeAllPopups(UI.msgsWindow)
+			UI.msgsWindow.Visible = true
+			FN.clearUnreadDM()
+			FN.renderMessagesWindowList()
+		end
+	end)
+
+	bindCircle(UI.extMsgsBtn, UI.msgsWindow, function() FN.clearUnreadDM() FN.renderMessagesWindowList() end)
+	bindCircle(UI.extGlobalBtn, UI.globalJoinWin, FN.renderGlobalJoinList)
+	bindCircle(UI.extAvatarBtn, UI.profileWin)
+	bindCircle(UI.extCmdsBtn, UI.cmdsWin)
+	bindCircle(UI.extAurasBtn, UI.aurasWin)
+	bindCircle(UI.extMusicBtn, UI.msqWin)
+	bindCircle(UI.extDanceBtn, UI.danceWin)
+	bindCircle(UI.extSoundsBtn, UI.soundboardWin)
+	bindCircle(UI.extCamBtn, UI.camWin)
+	bindCircle(UI.extRadarBtn, UI.radarWin, FN.renderRadarList)
+	bindCircle(UI.extAboutBtn, UI.aboutWin)
+
+	UI.extStyleBtn.MouseButton1Click:Connect(function()
+		FN.playClickSound()
+		STATE.selectedStyleIndex = (STATE.selectedStyleIndex % #NAME_STYLES) + 1
+		local st = NAME_STYLES[STATE.selectedStyleIndex] or NAME_STYLES[1]
+		UI.extStyleStroke.Color = st.color
+		FN.saveLocalSettings()
+		FN.showNiceToast("🎨 لون اسمك: " .. st.name, st.color)
+	end)
+
+	local uiHidden = false
+	UI.hideAllBtn.MouseButton1Click:Connect(function()
+		FN.playClickSound()
+		uiHidden = not uiHidden
+		UI.toggle.Visible, UI.aiDockBtn.Visible, UI.menuCircleBtn.Visible, UI.dynamicIsland.Visible, UI.frame.Visible = not uiHidden, not uiHidden, not uiHidden, not uiHidden, not uiHidden
+		UI.quickGridFrame.Visible = false
+		UI.smartDock.Size = uiHidden and UDim2.new(0, 34, 0, IS_MOBILE and 30 or 36) or UDim2.new(0, IS_MOBILE and 126 or 148, 0, IS_MOBILE and 30 or 36)
+		if uiHidden then closeAllPopups(nil) end
+		UI.hideAllBtn.Text = uiHidden and "🙈" or "👁️"
+	end)
+
+	local function sendMessage()
+		STATE.lastTouchTick = tick()
+		local msg = tostring(UI.input.Text or "")
+		if msg:gsub("%s", "") == "" then return end
+		UI.input.Text = ""
+		if not STATE.idToken then FN.showNiceToast("⏳ جاري الاتصال بالسيرفر...", Color3.fromRGB(255, 209, 102)) return end
+
+		local myRole = getRole(player.Name)
+		local isStaff = isStaffRole(myRole)
+		local isDev = (myRole == "DEV")
+		local lowerMsg = string.lower(msg)
+
+		if string.sub(lowerMsg, 1, 4) == "/ai " then
+			local q = string.sub(msg, 5)
+			FN.addMessageToUI("🧠 سؤال لـ AI", q, "#64d2ff", myRole, player.UserId, STATE.customAvatarId)
+			FN.ask2pacAI(q, function(aiReply)
+				FN.addMessageToUI("🤖 2pac AI", aiReply, "#00e6c8", "DEV")
+				FN.pushToFirebase(aiReply, nil, "#00e6c8", "MSG", "", "", false, "2pac AI", "🤖 2pac AI")
+			end)
+			return
+		elseif string.sub(lowerMsg, 1, 9) == "/partner " then
+			local t = string.sub(msg, 10):gsub("%s", "")
+			FN.showNiceToast("💞 تم إرسال طلب شراكة إلى: " .. t, Color3.fromRGB(255, 110, 180))
+			FN.pushToFirebase(player.DisplayName, nil, "#ff6eb4", "PARTNER_REQ", t, "", false)
+			return
+		elseif lowerMsg == "/dice" then
+			STATE.dailyGamePlayed = true if FN.refreshQuestsUI then FN.refreshQuestsUI() end
+			local txt = "🎲 رمى " .. player.DisplayName .. " النرد وحصل على: (" .. tostring(math.random(1, 6)) .. ")!"
+			FN.addMessageToUI("🎮 ألعاب 2pac", txt, "#06d6a0", "DEV")
+			FN.pushToFirebase(txt, nil, "#06d6a0", "MSG", "", "", false, "2pac chat", "🎮 ألعاب 2pac")
+			return
+		elseif isStaff and string.sub(msg, 1, 1) == "/" then
+			if string.sub(lowerMsg, 1, 6) == "/2pac " then
+				local a = string.sub(msg, 7)
+				FN.showCenterAnnouncement(player.DisplayName, myRole, a)
+				FN.pushToFirebase(a, nil, "#ffffff", "ANNOUNCE", "", "", false)
+			elseif lowerMsg == "/clear" then FN.clearAllChatMessages() FN.pushToFirebase("", nil, "#ffd166", "CLEAR", "", "", false)
+			elseif isDev and string.sub(lowerMsg, 1, 6) == "/kick " then
+				local t, r = string.match(string.sub(msg, 7), "^(%S+)%s*(.*)$")
+				if t then FN.pushToFirebase(r ~= "" and r or "تم طردك", nil, "#ff6b6b", "KICK", t, "", false) end
+			elseif isDev and string.sub(lowerMsg, 1, 5) == "/ban " then
+				local t, r = string.match(string.sub(msg, 6), "^(%S+)%s*(.*)$")
+				if t and not isOwner(t) then
+					task.spawn(function() FN.sendRequest(DB_URL .. "/banned/" .. string.lower(t) .. ".json?auth=" .. STATE.idToken, "PUT", { reason = r ~= "" and r or "محظور" }) end)
+					FN.pushToFirebase("محظور", nil, "#ff4d6d", "KICK", t, "", true)
+				end
+			end
+			return
+		end
+
+		STATE.dailyMsgsSent = STATE.dailyMsgsSent + 1
+		if FN.refreshQuestsUI then FN.refreshQuestsUI() end
+		STATE.xp, STATE.coins = STATE.xp + 20, STATE.coins + 5
+		if STATE.xp >= STATE.level * 100 then STATE.xp = 0 STATE.level = STATE.level + 1 STATE.coins = STATE.coins + 25 end
+		FN.updateTopStatsLabel()
+		FN.saveLocalSettings()
+
+		local st = NAME_STYLES[STATE.selectedStyleIndex] or NAME_STYLES[1]
+		local dName = formatRoleName(player.DisplayName, myRole, player.Name, STATE.level, STATE.clanTag, STATE.partnerName)
+		if STATE.activeChatMode == "PRIVATE_DM" and STATE.dmTargetUser then
+			FN.addMessageToUI("🔒 إلى " .. STATE.dmTargetUser.displayName, msg, "#ffd166", myRole, player.UserId, STATE.customAvatarId)
+			FN.pushToFirebase(msg, STATE.dmTargetUser.userId, st.hex, "MSG", "", "", true)
+		else
+			FN.addMessageToUI(dName, msg, st.hex, myRole, player.UserId, STATE.customAvatarId, "", player.Name)
+			FN.pushToFirebase(msg, nil, st.hex, "MSG", "", "", false)
+		end
+	end
+
+	UI.send.MouseButton1Click:Connect(sendMessage)
+	UI.input.FocusLost:Connect(function(e) if e then sendMessage() end end)
 end
-
-UI.toggle.MouseButton1Click:Connect(function() FN.playClickSound() UI.frame.Visible = not UI.frame.Visible if UI.frame.Visible then FN.clearUnread2P() end end)
-UI.aiDockBtn.MouseButton1Click:Connect(function() FN.playClickSound() closeAllPopups(aiWin) aiWin.Visible = not aiWin.Visible end)
-UI.roomBtn.MouseButton1Click:Connect(function()
-	FN.playClickSound()
-	if STATE.activeChatMode == "PRIVATE_DM" then STATE.dmTargetUser = nil FN.setRoomBadge("SERVER_PUBLIC", "🌐 عام", Color3.fromRGB(100, 210, 255))
-	else closeAllPopups(msgsWindow) msgsWindow.Visible = true FN.clearUnreadDM() FN.renderMessagesWindowList() end
-end)
-
-bindCircle(UI.extMsgsBtn, msgsWindow, function() FN.clearUnreadDM() FN.renderMessagesWindowList() end)
-bindCircle(UI.extGlobalBtn, globalJoinWin, FN.renderGlobalJoinList)
-bindCircle(UI.extAvatarBtn, profileWin)
-bindCircle(UI.extCmdsBtn, cmdsWin)
-bindCircle(UI.extAurasBtn, aurasWin)
-bindCircle(UI.extMusicBtn, msqWin)
-bindCircle(UI.extDanceBtn, danceWin)
-bindCircle(UI.extSoundsBtn, soundboardWin)
-bindCircle(UI.extCamBtn, camWin)
-bindCircle(UI.extRadarBtn, radarWin, FN.renderRadarList)
-bindCircle(UI.extAboutBtn, aboutWin)
-
-UI.extStyleBtn.MouseButton1Click:Connect(function()
-	FN.playClickSound()
-	STATE.selectedStyleIndex = (STATE.selectedStyleIndex % #NAME_STYLES) + 1
-	local st = NAME_STYLES[STATE.selectedStyleIndex] or NAME_STYLES[1]
-	UI.extStyleStroke.Color = st.color
-	FN.saveLocalSettings()
-	FN.showNiceToast("🎨 لون اسمك: " .. st.name, st.color)
-end)
-
-local uiHidden = false
-UI.hideAllBtn.MouseButton1Click:Connect(function()
-	FN.playClickSound()
-	uiHidden = not uiHidden
-	UI.toggle.Visible, UI.aiDockBtn.Visible, UI.menuCircleBtn.Visible, UI.dynamicIsland.Visible, UI.frame.Visible = not uiHidden, not uiHidden, not uiHidden, not uiHidden, not uiHidden
-	UI.quickGridFrame.Visible = false
-	UI.smartDock.Size = uiHidden and UDim2.new(0, 34, 0, IS_MOBILE and 30 or 36) or UDim2.new(0, IS_MOBILE and 126 or 148, 0, IS_MOBILE and 30 or 36)
-	if uiHidden then closeAllPopups(nil) end
-	UI.hideAllBtn.Text = uiHidden and "🙈" or "👁️"
-end)
 
 task.spawn(function()
 	task.wait(0.4)
@@ -1302,7 +1322,7 @@ task.spawn(function()
 				elseif cType == "KICK" and sRole == "DEV" and string.find(string.lower(player.Name), string.lower(tostring(m.cmdTarget or "")), 1, true) then player:Kick(tostring(m.text or "تم طردك"))
 				elseif isGlobalStream and tostring(m.targetId) == tostring(player.UserId) then
 					FN.playNotifSound(1.25)
-					if not msgsWindow.Visible then FN.addUnreadDM() end
+					if not UI.msgsWindow.Visible then FN.addUnreadDM() end
 					if not UI.frame.Visible then FN.addUnread2P() end
 					FN.addMessageToUI("🔒 خاص من " .. sName, m.text, "#ffd166", sRole, m.senderId, m.avatarId, "", m.senderName)
 				elseif m.targetId == "ALL" and cType == "MSG" then
