@@ -26,7 +26,7 @@ local STATE = {
 	globalUsersCache = {}, allUsersProfiles = {},
 	bubbleTimers = {}, selectedStyleIndex = 1, selectedThemeIndex = 1,
 	chatLocked = false, replyingToData = nil,
-	customAvatarId = "", userBioText = "2pac chat V4.5 Voice 🎙️",
+	customAvatarId = "", userBioText = "2pac chat V4.6 Voice 🎙️",
 	activeChatMode = "SERVER_PUBLIC", xp = 0, level = 1, coins = 50,
 	likesCount = 0, clanTag = "", clanName = "", isClanOwner = false,
 	partnerName = "", unlockedItems = {},
@@ -37,6 +37,8 @@ local STATE = {
 	unreadTotal2P = 0, unreadPrivateDM = 0, onlineCount = 1,
 	dockPosX = IS_MOBILE and 112 or 165, dockPosY = IS_MOBILE and 6 or 8,
 	chatPosX = IS_MOBILE and 8 or 12, chatPosY = IS_MOBILE and 64 or 74,
+	chatW = IS_MOBILE and 305 or 360, chatH = IS_MOBILE and 245 or 290,
+	selectedVoiceIdx = 1,
 	pendingClanRequests = {}
 }
 
@@ -90,13 +92,13 @@ local NAME_STYLES = {
 }
 
 local THEMES = {
-	{ name = "زجاجي داكن V4.5", bg = Color3.fromRGB(13, 15, 22), head = Color3.fromRGB(20, 23, 34), stroke = Color3.fromRGB(100, 210, 255), trans = 0.14 },
+	{ name = "زجاجي داكن V4.6", bg = Color3.fromRGB(13, 15, 22), head = Color3.fromRGB(20, 23, 34), stroke = Color3.fromRGB(100, 210, 255), trans = 0.14 },
 	{ name = "ذهبي ملكي", bg = Color3.fromRGB(22, 18, 13), head = Color3.fromRGB(34, 28, 19), stroke = Color3.fromRGB(255, 215, 0), trans = 0.14 },
 	{ name = "نيون سايبربانك", bg = Color3.fromRGB(20, 12, 34), head = Color3.fromRGB(34, 18, 56), stroke = Color3.fromRGB(255, 70, 210), trans = 0.12 },
 	{ name = "زجاجي شفاف", bg = Color3.fromRGB(18, 22, 30), head = Color3.fromRGB(26, 32, 44), stroke = Color3.fromRGB(180, 230, 255), trans = 0.34 }
 }
 
-local SETTINGS_FILE = "2pac_chat_v45_data.json"
+local SETTINGS_FILE = "2pac_chat_v46_data.json"
 FN.saveLocalSettings = function()
 	if writefile then
 		pcall(function()
@@ -108,7 +110,8 @@ FN.saveLocalSettings = function()
 				partnerName = STATE.partnerName, unlockedItems = STATE.unlockedItems,
 				moodIcon = STATE.moodIcon, streakDays = STATE.streakDays, lastLoginDay = STATE.lastLoginDay,
 				dockPosX = STATE.dockPosX, dockPosY = STATE.dockPosY,
-				chatPosX = STATE.chatPosX, chatPosY = STATE.chatPosY
+				chatPosX = STATE.chatPosX, chatPosY = STATE.chatPosY,
+				chatW = STATE.chatW, chatH = STATE.chatH
 			}))
 		end)
 	end
@@ -138,6 +141,8 @@ if isfile and readfile and isfile(SETTINGS_FILE) then
 			STATE.dockPosY = tonumber(d.dockPosY) or STATE.dockPosY
 			STATE.chatPosX = tonumber(d.chatPosX) or STATE.chatPosX
 			STATE.chatPosY = tonumber(d.chatPosY) or STATE.chatPosY
+			STATE.chatW = tonumber(d.chatW) or STATE.chatW
+			STATE.chatH = tonumber(d.chatH) or STATE.chatH
 		end
 	end)
 end
@@ -233,7 +238,7 @@ do
 	diBtn.Size = UDim2.new(1, -16, 1, 0)
 	diBtn.Position = UDim2.new(0, 8, 0, 0)
 	diBtn.BackgroundTransparency = 1
-	diBtn.Text = "👑 2pac V4.5 🎙️ • 🔥" .. tostring(STATE.streakDays) .. " يوم"
+	diBtn.Text = "👑 2pac V4.6 🎙️ • 🔥" .. tostring(STATE.streakDays) .. " يوم"
 	diBtn.TextColor3 = Color3.fromRGB(240, 244, 255)
 	diBtn.Font = Enum.Font.GothamBold
 	diBtn.TextSize = IS_MOBILE and 9.5 or 10.5
@@ -260,7 +265,7 @@ do
 		}):Play()
 		task.delay(durationSec or 4.5, function()
 			if diPulseId == curId and dynamicIsland and dynamicIsland.Parent then
-				diBtn.Text = "👑 2pac V4.5 • Lv." .. tostring(STATE.level) .. " • 🔥" .. tostring(STATE.streakDays)
+				diBtn.Text = "👑 2pac V4.6 • Lv." .. tostring(STATE.level) .. " • 🔥" .. tostring(STATE.streakDays)
 				diStroke.Color = Color3.fromRGB(100, 210, 255)
 				TweenService:Create(dynamicIsland, TweenInfo.new(0.22), {
 					Size = UDim2.new(0, IS_MOBILE and 170 or 215, 0, IS_MOBILE and 22 or 26)
@@ -483,11 +488,10 @@ do
 		quickGridFrame.Visible = circlesOpen
 	end)
 end
-
 do
 	local curTheme = THEMES[STATE.selectedThemeIndex] or THEMES[1]
-	local fullW = IS_MOBILE and 300 or 355
-	local fullH = IS_MOBILE and 225 or 275
+	local fullW = tonumber(STATE.chatW) or (IS_MOBILE and 305 or 360)
+	local fullH = tonumber(STATE.chatH) or (IS_MOBILE and 245 or 290)
 
 	local frame = Instance.new("Frame", gui)
 	frame.Size = UDim2.new(0, fullW, 0, fullH)
@@ -519,6 +523,44 @@ do
 
 	frame.InputBegan:Connect(function() STATE.lastTouchTick = tick() end)
 
+	local resizeBtn = Instance.new("TextButton", frame)
+	resizeBtn.Size = UDim2.new(0, 20, 0, 20)
+	resizeBtn.Position = UDim2.new(1, -20, 1, -20)
+	resizeBtn.BackgroundColor3 = Color3.fromRGB(35, 42, 58)
+	resizeBtn.BackgroundTransparency = 0.2
+	resizeBtn.Text = "↘"
+	resizeBtn.TextColor3 = Color3.fromRGB(255, 209, 102)
+	resizeBtn.Font = Enum.Font.GothamBold
+	resizeBtn.TextSize = 12
+	resizeBtn.ZIndex = 20
+	Instance.new("UICorner", resizeBtn).CornerRadius = UDim.new(0, 6)
+
+	local resizing, rStartPos, rStartSize = false, nil, nil
+	resizeBtn.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			resizing = true
+			rStartPos = inp.Position
+			rStartSize = frame.Size
+			inp.Changed:Connect(function()
+				if inp.UserInputState == Enum.UserInputState.End then
+					resizing = false
+					STATE.chatW = frame.Size.X.Offset
+					STATE.chatH = frame.Size.Y.Offset
+					FN.saveLocalSettings()
+				end
+			end)
+		end
+	end)
+	UIS.InputChanged:Connect(function(inp)
+		if resizing and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+			local d = inp.Position - rStartPos
+			local nw = math.clamp(rStartSize.X.Offset + d.X, 260, 560)
+			local nh = math.clamp(rStartSize.Y.Offset + d.Y, 195, 480)
+			fullW, fullH = nw, nh
+			frame.Size = UDim2.new(0, nw, 0, nh)
+		end
+	end)
+
 	local header = Instance.new("Frame", frame)
 	header.Size = UDim2.new(1, 0, 0, 32)
 	header.BackgroundColor3 = curTheme.head
@@ -547,7 +589,7 @@ do
 	typingLbl.Size = UDim2.new(0, 175, 0, 11)
 	typingLbl.Position = UDim2.new(0, 12, 0, 18)
 	typingLbl.BackgroundTransparency = 1
-	typingLbl.Text = "2pac chat V4.5 Voice 🎙️ • 🔥" .. tostring(STATE.streakDays) .. " يوم"
+	typingLbl.Text = "2pac chat V4.6 Voice 🎙️ • 🔥" .. tostring(STATE.streakDays) .. " يوم"
 	typingLbl.TextColor3 = Color3.fromRGB(165, 175, 195)
 	typingLbl.Font = Enum.Font.GothamBold
 	typingLbl.TextSize = 9
@@ -562,7 +604,7 @@ do
 		typingLbl.TextColor3 = Color3.fromRGB(6, 214, 160)
 		task.delay(3, function()
 			if typingPulseId == tid and typingLbl and typingLbl.Parent then
-				typingLbl.Text = "2pac chat V4.5 Voice 🎙️ • 🔥" .. tostring(STATE.streakDays) .. " يوم"
+				typingLbl.Text = "2pac chat V4.6 Voice 🎙️ • 🔥" .. tostring(STATE.streakDays) .. " يوم"
 				typingLbl.TextColor3 = Color3.fromRGB(165, 175, 195)
 			end
 		end)
@@ -616,7 +658,7 @@ do
 	UI.pageQuests = pageQuests
 
 	local bottomNav = Instance.new("Frame", frame)
-	bottomNav.Size = UDim2.new(1, -18, 0, 22)
+	bottomNav.Size = UDim2.new(1, -30, 0, 22)
 	bottomNav.Position = UDim2.new(0, 9, 1, -26)
 	bottomNav.BackgroundColor3 = Color3.fromRGB(20, 23, 34)
 	bottomNav.ZIndex = 12
@@ -626,13 +668,14 @@ do
 		FN.playClickSound()
 		STATE.miniMode = not STATE.miniMode
 		bottomNav.Visible = not STATE.miniMode
+		resizeBtn.Visible = not STATE.miniMode
 		if STATE.miniMode then
 			pageChat.Visible = true
 			pageClans.Visible = false
 			pageShop.Visible = false
 			pageQuests.Visible = false
 			pageChat.Size = UDim2.new(1, 0, 1, -34)
-			TweenService:Create(frame, TweenInfo.new(0.2), { Size = UDim2.new(0, fullW, 0, 92) }):Play()
+			TweenService:Create(frame, TweenInfo.new(0.2), { Size = UDim2.new(0, fullW, 0, 105) }):Play()
 		else
 			pageChat.Size = UDim2.new(1, 0, 1, -60)
 			TweenService:Create(frame, TweenInfo.new(0.2), { Size = UDim2.new(0, fullW, 0, fullH) }):Play()
@@ -1003,129 +1046,6 @@ do
 		FN.showNiceToast("🎊 مبروك! ربحت 120 🪙 و +100 XP!", Color3.fromRGB(6, 214, 160))
 	end)
 	FN.refreshQuestsUI()
-
-	local aiWin = Instance.new("Frame", gui)
-	aiWin.Size = UDim2.new(0, 315, 0, 260)
-	aiWin.AnchorPoint = Vector2.new(0.5, 0.5)
-	aiWin.Position = UDim2.new(0.5, 0, 0.5, 0)
-	aiWin.BackgroundColor3 = Color3.fromRGB(16, 20, 30)
-	aiWin.Visible = false
-	aiWin.ZIndex = 26
-	Instance.new("UICorner", aiWin).CornerRadius = UDim.new(0, 14)
-	Instance.new("UIStroke", aiWin).Color = Color3.fromRGB(0, 230, 200)
-	FN.makeDraggable(aiWin, aiWin)
-	UI.aiWin = aiWin
-
-	local aiTitle = Instance.new("TextLabel", aiWin)
-	aiTitle.Size = UDim2.new(1, -40, 0, 28)
-	aiTitle.Position = UDim2.new(0, 14, 0, 4)
-	aiTitle.BackgroundTransparency = 1
-	aiTitle.Text = "🤖 مساعد 2pac AI الذكي"
-	aiTitle.TextColor3 = Color3.fromRGB(0, 230, 200)
-	aiTitle.Font = Enum.Font.GothamBold
-	aiTitle.TextSize = 12.5
-	aiTitle.TextXAlignment = Enum.TextXAlignment.Left
-	aiTitle.ZIndex = 27
-
-	local aiClose = Instance.new("TextButton", aiWin)
-	aiClose.Size = UDim2.new(0, 24, 0, 24)
-	aiClose.Position = UDim2.new(1, -30, 0, 6)
-	aiClose.BackgroundTransparency = 1
-	aiClose.Text = "✕"
-	aiClose.TextColor3 = Color3.fromRGB(255, 107, 107)
-	aiClose.Font = Enum.Font.GothamBold
-	aiClose.TextSize = 14
-	aiClose.ZIndex = 27
-	aiClose.MouseButton1Click:Connect(function() FN.playClickSound() aiWin.Visible = false end)
-
-	local aiScroll = Instance.new("ScrollingFrame", aiWin)
-	aiScroll.Position = UDim2.new(0, 10, 0, 36)
-	aiScroll.Size = UDim2.new(1, -20, 1, -76)
-	aiScroll.BackgroundTransparency = 1
-	aiScroll.BorderSizePixel = 0
-	aiScroll.ScrollBarThickness = 3
-	aiScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-	aiScroll.ZIndex = 27
-
-	local aiLayout = Instance.new("UIListLayout", aiScroll)
-	aiLayout.Padding = UDim.new(0, 4)
-	aiLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		aiScroll.CanvasSize = UDim2.new(0, 0, 0, aiLayout.AbsoluteContentSize.Y + 8)
-		aiScroll.CanvasPosition = Vector2.new(0, aiScroll.CanvasSize.Y.Offset)
-	end)
-
-	local function appendAiBubble(who, txt, isBot)
-		local b = Instance.new("TextLabel", aiScroll)
-		b.BackgroundColor3 = isBot and Color3.fromRGB(22, 36, 46) or Color3.fromRGB(30, 34, 48)
-		b.Text = " " .. tostring(who) .. ": " .. tostring(txt)
-		b.TextColor3 = isBot and Color3.fromRGB(160, 250, 235) or Color3.new(1, 1, 1)
-		b.Font = Enum.Font.GothamBold
-		b.TextSize = 11
-		b.TextWrapped = true
-		b.TextXAlignment = Enum.TextXAlignment.Left
-		b.ZIndex = 28
-		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
-		local charLen = utf8.len(tostring(who) .. tostring(txt)) or (#tostring(who) + #tostring(txt))
-		b.Size = UDim2.new(1, -6, 0, math.max(26, math.ceil((charLen + 4) / 34) * 16 + 8))
-	end
-	appendAiBubble("🤖 2pac AI", "هلا بيك! اسألني أي شي أو اكتب مسألة حسابية أو اطلب نكتة أو لغز ✨", true)
-
-	local aiInput = Instance.new("TextBox", aiWin)
-	aiInput.Position = UDim2.new(0, 10, 1, -34)
-	aiInput.Size = UDim2.new(1, -72, 0, 26)
-	aiInput.BackgroundColor3 = Color3.fromRGB(26, 30, 42)
-	aiInput.TextColor3 = Color3.new(1, 1, 1)
-	aiInput.PlaceholderText = "اكتب سؤالك هنا..."
-	aiInput.Text = ""
-	aiInput.Font = Enum.Font.Gotham
-	aiInput.TextSize = 11
-	aiInput.ZIndex = 28
-	Instance.new("UICorner", aiInput).CornerRadius = UDim.new(0, 7)
-
-	local aiSendBtn = Instance.new("TextButton", aiWin)
-	aiSendBtn.Position = UDim2.new(1, -58, 1, -34)
-	aiSendBtn.Size = UDim2.new(0, 48, 0, 26)
-	aiSendBtn.BackgroundColor3 = Color3.fromRGB(0, 210, 180)
-	aiSendBtn.Text = "اسأل"
-	aiSendBtn.TextColor3 = Color3.fromRGB(15, 17, 24)
-	aiSendBtn.Font = Enum.Font.GothamBold
-	aiSendBtn.TextSize = 11
-	aiSendBtn.ZIndex = 28
-	Instance.new("UICorner", aiSendBtn).CornerRadius = UDim.new(0, 7)
-
-	FN.ask2pacAI = function(promptText, onResultCallback)
-		local cleanQ = tostring(promptText or ""):gsub("^%s+", ""):gsub("%s+$", "")
-		local ql = string.lower(cleanQ)
-		local a, op, b = string.match(cleanQ, "(%d+)%s*([%+%-%*%/])%s*(%d+)")
-		if a and op and b then
-			local n1, n2 = tonumber(a), tonumber(b)
-			local res = (op == "+" and n1 + n2) or (op == "-" and n1 - n2) or (op == "*" and n1 * n2) or (n2 ~= 0 and math.floor((n1 / n2) * 100) / 100 or 0)
-			if onResultCallback then onResultCallback("الناتج هو: " .. tostring(res) .. " 🧮") end
-			return
-		end
-		if string.find(ql, "مطور") or string.find(ql, "مالك") then
-			onResultCallback("المالك هو الأسطورة malk_55117 والمطورين IV_SEE و Fatima_093377 👑")
-		elseif string.find(ql, "هلو") or string.find(ql, "سلام") or string.find(ql, "مرحبا") or string.find(ql, "شلونك") or string.find(ql, "هلا") then
-			onResultCallback("هلا بيك يا غالي " .. player.DisplayName .. "! منور 2pac chat V4.5 Voice 🎙️")
-		elseif string.find(ql, "نكت") then
-			local jk = { "مرة واحد دخل بروكهافن اشترى قصر ونسى يقفل الباب، رجع لقى السيرفر كله نايم بصالته 😂", "محشش سألوه شنو أسرع شي بالدنيا؟ كال: الإشعار لما يجي من المطور malk_55117 ⚡😂" }
-			onResultCallback(jk[math.random(1, #jk)])
-		elseif string.find(ql, "لغز") or string.find(ql, "حزورة") then
-			onResultCallback("لغز: شي كل ما أخذت منه يكبر، وكل ما حطيت بيه يصغر؟ (الجواب: الحفرة 🕳️)")
-		else
-			onResultCallback("سؤال حلو يا " .. player.DisplayName .. "! جرب تكتب رسالة وتضغط زر المايك 🎙️ يم الإرسال!")
-		end
-	end
-
-	local function submitAiWindow()
-		local q = tostring(aiInput.Text or "")
-		if q:gsub("%s", "") == "" then return end
-		aiInput.Text = ""
-		appendAiBubble("أنت", q, false)
-		FN.ask2pacAI(q, function(ans) appendAiBubble("🤖 2pac AI", ans, true) end)
-	end
-	aiSendBtn.MouseButton1Click:Connect(function() FN.playClickSound() submitAiWindow() end)
-	aiInput.FocusLost:Connect(function(e) if e then submitAiWindow() end end)
 end
 do
 	FN.updateOverheadBubble = function(plr, text, accentHex)
@@ -1299,7 +1219,7 @@ do
 	resetPosBtn.Size = UDim2.new(1, -24, 0, 26)
 	resetPosBtn.Position = UDim2.new(0, 12, 0, 172)
 	resetPosBtn.BackgroundColor3 = Color3.fromRGB(55, 62, 82)
-	resetPosBtn.Text = "🔄 إعادة ضبط أماكن الواجهة"
+	resetPosBtn.Text = "🔄 إعادة ضبط أماكن وحجم الواجهة"
 	resetPosBtn.TextColor3 = Color3.new(1, 1, 1)
 	resetPosBtn.Font = Enum.Font.GothamBold
 	resetPosBtn.TextSize = 11
@@ -1311,10 +1231,13 @@ do
 		STATE.dockPosY = IS_MOBILE and 6 or 8
 		STATE.chatPosX = IS_MOBILE and 8 or 12
 		STATE.chatPosY = IS_MOBILE and 64 or 74
+		STATE.chatW = IS_MOBILE and 305 or 360
+		STATE.chatH = IS_MOBILE and 245 or 290
 		UI.smartDock.Position = UDim2.new(0, STATE.dockPosX, 0, STATE.dockPosY)
 		UI.frame.Position = UDim2.new(0, STATE.chatPosX, 0, STATE.chatPosY)
+		UI.frame.Size = UDim2.new(0, STATE.chatW, 0, STATE.chatH)
 		FN.saveLocalSettings()
-		FN.showNiceToast("✅ تمت إعادة الواجهة لمكانها المثالي!", Color3.fromRGB(6, 214, 160))
+		FN.showNiceToast("✅ تمت إعادة الواجهة لمكانها وحجمها الأصلي!", Color3.fromRGB(6, 214, 160))
 	end)
 
 	local saveProfileBtn = Instance.new("TextButton", profileWin)
@@ -1463,28 +1386,26 @@ do
 	end)
 end
 do
-	-- أصوات المايك (ولد كبير، بنت، بنت أنمي، سوكونا، غوجو) مع نبرة Pitch مخصصة لكل شخصية
 	local VOICE_PROFILES = {
-		{ id = "MAN", label = "👨 ولد كبير", pitch = 0.84, col = Color3.fromRGB(100, 210, 255) },
-		{ id = "GIRL", label = "👩 بنت", pitch = 1.18, col = Color3.fromRGB(255, 130, 185) },
-		{ id = "ANIME_GIRL", label = "🌸 بنت أنمي", pitch = 1.34, col = Color3.fromRGB(255, 165, 225) },
-		{ id = "SUKUNA", label = "👹 سوكونا", pitch = 0.72, col = Color3.fromRGB(255, 70, 85) },
-		{ id = "GOJO", label = "🤞 غوجو", pitch = 0.90, col = Color3.fromRGB(130, 195, 255) }
+		{ id = "GIRL", label = "👩 بنت", speed = 1.03, pitch = 1.18, bass = -2, col = Color3.fromRGB(255, 130, 185) },
+		{ id = "ANIME_GIRL", label = "🌸 بنت أنمي", speed = 1.06, pitch = 1.35, bass = -4, col = Color3.fromRGB(255, 165, 225) },
+		{ id = "CHARMING_BOY", label = "😎 ولد جذاب", speed = 0.97, pitch = 0.86, bass = 6, col = Color3.fromRGB(100, 210, 255) },
+		{ id = "SUKUNA", label = "👹 سوكونا", speed = 0.92, pitch = 0.72, bass = 10, col = Color3.fromRGB(255, 70, 85) },
+		{ id = "GOJO", label = "🤞 غوجو", speed = 0.98, pitch = 0.92, bass = 4, col = Color3.fromRGB(130, 195, 255) }
 	}
-	STATE.selectedVoiceIdx = 1
 
-	FN.getVoicePitch = function(vId)
+	FN.getVoiceConfig = function(vId)
 		for _, v in ipairs(VOICE_PROFILES) do
-			if v.id == vId then return v.pitch, v.label end
+			if v.id == vId then return v end
 		end
-		return 1.0, "🎙️ صوت"
+		return VOICE_PROFILES[1]
 	end
 
-	-- تحديث دالة النطق بالعربي لدعم نبرة الصوت المختارة (ولد كبير / بنت / بنت أنمي / سوكونا / غوجو)
+	local voiceFileCounter = 0
 	FN.speakArabicVoice = function(spokenText, voiceId)
 		local clean = tostring(spokenText or ""):gsub("^%s+", ""):gsub("%s+$", "")
 		if clean == "" then return end
-		local pitchVal = FN.getVoicePitch(voiceId or (VOICE_PROFILES[STATE.selectedVoiceIdx] and VOICE_PROFILES[STATE.selectedVoiceIdx].id))
+		local vCfg = FN.getVoiceConfig(voiceId or (VOICE_PROFILES[STATE.selectedVoiceIdx] and VOICE_PROFILES[STATE.selectedVoiceIdx].id))
 
 		task.spawn(function()
 			local playedOk = false
@@ -1498,23 +1419,36 @@ do
 						Method = "GET",
 						Headers = { ["User-Agent"] = "Mozilla/5.0" }
 					})
-					if res and res.Body and #res.Body > 200 then
-						local fName = "2pac_voice_msg.mp3"
+					if res and res.Body and #res.Body > 150 then
+						voiceFileCounter = voiceFileCounter + 1
+						local fName = "2pac_v_" .. tostring(os.time()) .. "_" .. tostring(voiceFileCounter) .. ".mp3"
 						writefile(fName, res.Body)
 						local assetId = getAsset(fName)
 						if assetId then
 							local snd = Instance.new("Sound", gui)
 							snd.SoundId = assetId
-							snd.Volume = 1.6
-							snd.PlaybackSpeed = pitchVal
-							if pitchVal < 0.85 then
-								local eq = Instance.new("EqualizerSoundEffect", snd)
-								eq.LowGain = 6
-								eq.HighGain = -3
+							snd.Volume = 1.7
+							snd.PlaybackSpeed = vCfg.speed
+
+							local ps = Instance.new("PitchShiftSoundEffect", snd)
+							ps.Octave = vCfg.pitch
+
+							local eq = Instance.new("EqualizerSoundEffect", snd)
+							eq.LowGain = vCfg.bass
+							eq.HighGain = (vCfg.pitch > 1.1) and 4 or -2
+
+							if vCfg.id == "SUKUNA" then
+								local rev = Instance.new("ReverbSoundEffect", snd)
+								rev.DecayTime = 1.2
+								rev.WetLevel = -8
 							end
+
 							snd:Play()
 							playedOk = true
-							game:GetService("Debris"):AddItem(snd, 14)
+							task.delay(14, function()
+								if snd then snd:Destroy() end
+								if delfile and isfile and isfile(fName) then pcall(function() delfile(fName) end) end
+							end)
 						end
 					end
 				end)
@@ -1524,7 +1458,7 @@ do
 				pcall(function()
 					local tts = Instance.new("AudioTextToSpeech", gui)
 					tts.Text = clean
-					tts.VoiceId = (pitchVal > 1.05) and "2" or "1"
+					tts.VoiceId = (vCfg.pitch > 1.05) and "2" or "1"
 					tts.Volume = 1.6
 					local out = Instance.new("AudioDeviceOutput", gui)
 					local wire = Instance.new("Wire", gui)
@@ -1539,21 +1473,23 @@ do
 		end)
 	end
 
-	-- شريط اختيار الصوت (ولد كبير / بنت / بنت أنمي / سوكونا / غوجو)
+	-- شريط اختيار الأصوات ظاهر مباشرة فوق خانة الكتابة
 	local voiceSelectBar = Instance.new("ScrollingFrame", UI.pageChat)
-	voiceSelectBar.Position = UDim2.new(0, 8, 1, -56)
-	voiceSelectBar.Size = UDim2.new(1, -16, 0, 24)
+	voiceSelectBar.Position = UDim2.new(0, 8, 1, -55)
+	voiceSelectBar.Size = UDim2.new(1, -16, 0, 22)
 	voiceSelectBar.BackgroundColor3 = Color3.fromRGB(20, 24, 36)
 	voiceSelectBar.BorderSizePixel = 0
 	voiceSelectBar.ScrollBarThickness = 2
-	voiceSelectBar.Visible = false
-	voiceSelectBar.ZIndex = 16
+	voiceSelectBar.Visible = true
+	voiceSelectBar.ZIndex = 12
 	Instance.new("UICorner", voiceSelectBar).CornerRadius = UDim.new(0, 6)
-	Instance.new("UIStroke", voiceSelectBar).Color = Color3.fromRGB(6, 214, 160)
 	local vsLay = Instance.new("UIListLayout", voiceSelectBar)
 	vsLay.FillDirection = Enum.FillDirection.Horizontal
 	vsLay.Padding = UDim.new(0, 4)
 	vsLay.VerticalAlignment = Enum.VerticalAlignment.Center
+	vsLay:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		voiceSelectBar.CanvasSize = UDim2.new(0, vsLay.AbsoluteContentSize.X + 8, 0, 0)
+	end)
 
 	local voiceChips = {}
 	local function refreshVoiceChips()
@@ -1567,30 +1503,30 @@ do
 
 	for idx, vp in ipairs(VOICE_PROFILES) do
 		local chip = Instance.new("TextButton", voiceSelectBar)
-		chip.Size = UDim2.new(0, 74, 0, 19)
+		chip.Size = UDim2.new(0, 74, 0, 18)
 		chip.BackgroundColor3 = Color3.fromRGB(32, 36, 50)
 		chip.Text = vp.label
 		chip.TextColor3 = Color3.new(1, 1, 1)
 		chip.Font = Enum.Font.GothamBold
 		chip.TextSize = 9
-		chip.ZIndex = 17
+		chip.ZIndex = 13
 		Instance.new("UICorner", chip).CornerRadius = UDim.new(0, 5)
 		table.insert(voiceChips, chip)
 		chip.MouseButton1Click:Connect(function()
 			FN.playClickSound()
 			STATE.selectedVoiceIdx = idx
 			refreshVoiceChips()
-			FN.showNiceToast("🎙️ اخترت صوت: " .. vp.label, vp.col)
+			FN.showNiceToast("🎙️ الصوت المختار: " .. vp.label, vp.col)
 		end)
 	end
 	refreshVoiceChips()
 
 	local replyBar = Instance.new("Frame", UI.pageChat)
-	replyBar.Position = UDim2.new(0, 8, 1, -48)
+	replyBar.Position = UDim2.new(0, 8, 1, -72)
 	replyBar.Size = UDim2.new(1, -16, 0, 15)
 	replyBar.BackgroundColor3 = Color3.fromRGB(30, 36, 52)
 	replyBar.Visible = false
-	replyBar.ZIndex = 9
+	replyBar.ZIndex = 14
 	Instance.new("UICorner", replyBar).CornerRadius = UDim.new(0, 5)
 	UI.replyBar = replyBar
 
@@ -1603,7 +1539,7 @@ do
 	replyLbl.TextSize = 9
 	replyLbl.TextXAlignment = Enum.TextXAlignment.Left
 	replyLbl.TextTruncate = Enum.TextTruncate.AtEnd
-	replyLbl.ZIndex = 10
+	replyLbl.ZIndex = 15
 
 	local cancelRepBtn = Instance.new("TextButton", replyBar)
 	cancelRepBtn.Size = UDim2.new(0, 16, 1, 0)
@@ -1613,20 +1549,20 @@ do
 	cancelRepBtn.TextColor3 = Color3.fromRGB(255, 107, 107)
 	cancelRepBtn.Font = Enum.Font.GothamBold
 	cancelRepBtn.TextSize = 10
-	cancelRepBtn.ZIndex = 10
+	cancelRepBtn.ZIndex = 15
 	cancelRepBtn.MouseButton1Click:Connect(function()
 		STATE.replyingToData = nil
 		replyBar.Visible = false
 	end)
 
 	local mentionBar = Instance.new("ScrollingFrame", UI.pageChat)
-	mentionBar.Position = UDim2.new(0, 8, 1, -56)
+	mentionBar.Position = UDim2.new(0, 8, 1, -80)
 	mentionBar.Size = UDim2.new(1, -16, 0, 24)
 	mentionBar.BackgroundColor3 = Color3.fromRGB(22, 26, 38)
 	mentionBar.BorderSizePixel = 0
 	mentionBar.ScrollBarThickness = 2
 	mentionBar.Visible = false
-	mentionBar.ZIndex = 15
+	mentionBar.ZIndex = 16
 	Instance.new("UICorner", mentionBar).CornerRadius = UDim.new(0, 6)
 	local mbLay = Instance.new("UIListLayout", mentionBar)
 	mbLay.FillDirection = Enum.FillDirection.Horizontal
@@ -1634,7 +1570,7 @@ do
 
 	local messages = Instance.new("ScrollingFrame", UI.pageChat)
 	messages.Position = UDim2.new(0, 8, 0, 2)
-	messages.Size = UDim2.new(1, -16, 1, -50)
+	messages.Size = UDim2.new(1, -16, 1, -60)
 	messages.BackgroundTransparency = 1
 	messages.BorderSizePixel = 0
 	messages.ScrollBarThickness = 3
@@ -1683,12 +1619,12 @@ do
 		end)
 
 		if isVoiceNote then
-			local _, vLabel = FN.getVoicePitch(voiceTypeId)
+			local vCfg = FN.getVoiceConfig(voiceTypeId)
 			local vnBtn = Instance.new("TextButton", holder)
 			vnBtn.Size = UDim2.new(1, -28, 0, 26)
 			vnBtn.Position = UDim2.new(0, 25, 0, 2)
 			vnBtn.BackgroundColor3 = Color3.fromRGB(22, 48, 44)
-			vnBtn.Text = "▶️  ılılılılılı  [" .. vLabel .. "] • " .. cleanName
+			vnBtn.Text = "▶️  ılılılılılı  [" .. vCfg.label .. "] • " .. cleanName
 			vnBtn.TextColor3 = Color3.fromRGB(110, 255, 210)
 			vnBtn.Font = Enum.Font.GothamBold
 			vnBtn.TextSize = 10.5
@@ -1702,7 +1638,7 @@ do
 				FN.speakArabicVoice(cleanText, voiceTypeId)
 				task.delay(3, function()
 					if vnBtn and vnBtn.Parent then
-						vnBtn.Text = "▶️  ılılılılılı  [" .. vLabel .. "] • " .. cleanName
+						vnBtn.Text = "▶️  ılılılılılı  [" .. vCfg.label .. "] • " .. cleanName
 					end
 				end)
 			end)
@@ -1843,13 +1779,12 @@ do
 		end
 	end
 
-	-- شريط الكتابة + زر إرسال + زر المايك الصوتي 🎙️ + زر اختيار نوع الصوت 🎭
 	local input = Instance.new("TextBox", UI.pageChat)
 	input.Position = UDim2.new(0, 8, 1, -30)
-	input.Size = UDim2.new(1, -116, 0, 25)
+	input.Size = UDim2.new(1, -90, 0, 25)
 	input.BackgroundColor3 = Color3.fromRGB(26, 30, 42)
 	input.TextColor3 = Color3.new(1, 1, 1)
-	input.PlaceholderText = "اكتب نصاً أو صوتية..."
+	input.PlaceholderText = "اكتب رسالتك أو صوتية..."
 	input.ClearTextOnFocus = false
 	input.Text = ""
 	input.Font = Enum.Font.GothamBold
@@ -1877,7 +1812,7 @@ do
 					mb.TextColor3 = Color3.fromRGB(100, 210, 255)
 					mb.Font = Enum.Font.GothamBold
 					mb.TextSize = 9.5
-					mb.ZIndex = 16
+					mb.ZIndex = 17
 					Instance.new("UICorner", mb).CornerRadius = UDim.new(0, 5)
 					mb.MouseButton1Click:Connect(function()
 						input.Text = string.sub(input.Text, 1, -2) .. "@" .. p.Name .. " "
@@ -1892,22 +1827,9 @@ do
 		end
 	end)
 
-	local voiceTypeBtn = Instance.new("TextButton", UI.pageChat)
-	voiceTypeBtn.Position = UDim2.new(1, -104, 1, -30)
-	voiceTypeBtn.Size = UDim2.new(0, 24, 0, 25)
-	voiceTypeBtn.BackgroundColor3 = Color3.fromRGB(34, 40, 56)
-	voiceTypeBtn.Text = "🎭"
-	voiceTypeBtn.TextSize = 12
-	voiceTypeBtn.ZIndex = 12
-	Instance.new("UICorner", voiceTypeBtn).CornerRadius = UDim.new(0, 8)
-	voiceTypeBtn.MouseButton1Click:Connect(function()
-		FN.playClickSound()
-		voiceSelectBar.Visible = not voiceSelectBar.Visible
-	end)
-
 	local micSendBtn = Instance.new("TextButton", UI.pageChat)
-	micSendBtn.Position = UDim2.new(1, -76, 1, -30)
-	micSendBtn.Size = UDim2.new(0, 26, 0, 25)
+	micSendBtn.Position = UDim2.new(1, -78, 1, -30)
+	micSendBtn.Size = UDim2.new(0, 28, 0, 25)
 	micSendBtn.BackgroundColor3 = Color3.fromRGB(6, 214, 160)
 	micSendBtn.Text = "🎙️"
 	micSendBtn.TextSize = 13
@@ -1987,7 +1909,6 @@ do
 		end)
 	end
 
-	-- 18 هالة ناعمة 100% (بدون أي مجسمات صلبة أو مربعات)
 	local SOFT_18_AURAS = {
 		{ id = "TON_618", ic = "🕳️", n = "BLACKHOLE: TON 618", title = "BLACKHOLE: TON 618", sub = "1 in 335,000", mode = "BLACKHOLE", c1 = Color3.fromRGB(255, 120, 20), c2 = Color3.fromRGB(255, 220, 90) },
 		{ id = "LUCKY_STAR", ic = "🍀", n = "Lucky Star", title = "★ LUCKY STAR ★", sub = "1 in 777,777", mode = "WINGS", c1 = Color3.fromRGB(45, 235, 130), c2 = Color3.fromRGB(255, 225, 80) },
@@ -2335,6 +2256,17 @@ do
 	end
 end
 do
+	-- إزالة زر الذكاء الاصطناعي وتعديل حجم الكبسولة الذكية تلقائياً
+	if UI.aiDockBtn then
+		UI.aiDockBtn.Visible = false
+	end
+	if UI.menuCircleBtn then
+		UI.menuCircleBtn.Position = UDim2.new(0, IS_MOBILE and 62 or 72, 0.5, -(IS_MOBILE and 13 or 16))
+	end
+	if UI.smartDock then
+		UI.smartDock.Size = UDim2.new(0, IS_MOBILE and 96 or 112, 0, IS_MOBILE and 30 or 36)
+	end
+
 	local duelWin = UI.makePopupWin(300, 240, Color3.fromRGB(255, 95, 95), 26)
 	UI.duelWin = duelWin
 	UI.addPopupHeader(duelWin, "⚔️ تحدي الثنائيات (الرهان: 25 🪙)", Color3.fromRGB(255, 110, 110), 26)
@@ -2561,7 +2493,7 @@ do
 
 	local aboutWin = UI.makePopupWin(300, 245, Color3.fromRGB(255, 215, 0), 26)
 	UI.aboutWin = aboutWin
-	UI.addPopupHeader(aboutWin, "👑 عنا • 2pac chat V4.5 Voice", Color3.fromRGB(255, 215, 0), 26)
+	UI.addPopupHeader(aboutWin, "👑 عنا • 2pac chat V4.6 Voice", Color3.fromRGB(255, 215, 0), 26)
 	local abTxt = Instance.new("TextLabel", aboutWin)
 	abTxt.Size = UDim2.new(1, -24, 1, -44)
 	abTxt.Position = UDim2.new(0, 12, 0, 36)
@@ -2571,7 +2503,7 @@ do
 	abTxt.TextSize = 11.5
 	abTxt.TextWrapped = true
 	abTxt.ZIndex = 27
-	abTxt.Text = "المالك: @malk_55117\nالمطورين: @IV_SEE • @Fatima_093377\nالملك: @hussen_1435hh • الملكة: @Haya123ooh\n\nتيك توك:\nsandiha.1021 | ll_kurdi_ll\n\nالحقوق © 2pac chat V4.5"
+	abTxt.Text = "المالك: @malk_55117\nالمطورين: @IV_SEE • @Fatima_093377\nالملك: @hussen_1435hh • الملكة: @Haya123ooh\n\nتيك توك:\nsandiha.1021 | ll_kurdi_ll\n\nالحقوق © 2pac chat V4.6"
 
 	local cmdsWin = UI.makePopupWin(320, 270, Color3.fromRGB(255, 110, 180), 26)
 	UI.cmdsWin = cmdsWin
@@ -2590,7 +2522,6 @@ do
 	end)
 
 	for _, cm in ipairs({
-		{ c = "/ai سؤالك", d = "🤖 سؤال الذكاء الاصطناعي" },
 		{ c = "/duel اسم", d = "⚔️ تحدي سرعة لربح 25 عملة" },
 		{ c = "/dice | /rps", d = "🎲 ألعاب سريعة" },
 		{ c = "/rain 100", d = "🌧️ مطر عملات للجميع (مطور)" },
@@ -2687,7 +2618,7 @@ do
 	end
 
 	local function closeAllPopups(ex)
-		for _, w in ipairs({ UI.msgsWindow, UI.globalJoinWin, UI.profileWin, UI.cmdsWin, UI.aboutWin, UI.aurasWin, UI.duelWin, UI.danceWin, UI.soundboardWin, UI.aiWin, UI.radarWin, UI.camWin }) do
+		for _, w in ipairs({ UI.msgsWindow, UI.globalJoinWin, UI.profileWin, UI.cmdsWin, UI.aboutWin, UI.aurasWin, UI.duelWin, UI.danceWin, UI.soundboardWin, UI.radarWin, UI.camWin }) do
 			if w and w ~= ex then w.Visible = false end
 		end
 	end
@@ -2708,12 +2639,6 @@ do
 		FN.playClickSound()
 		UI.frame.Visible = not UI.frame.Visible
 		if UI.frame.Visible then FN.clearUnread2P() end
-	end)
-
-	UI.aiDockBtn.MouseButton1Click:Connect(function()
-		FN.playClickSound()
-		closeAllPopups(UI.aiWin)
-		UI.aiWin.Visible = not UI.aiWin.Visible
 	end)
 
 	UI.roomBtn.MouseButton1Click:Connect(function()
@@ -2755,12 +2680,11 @@ do
 		FN.playClickSound()
 		uiHidden = not uiHidden
 		UI.toggle.Visible = not uiHidden
-		UI.aiDockBtn.Visible = not uiHidden
 		UI.menuCircleBtn.Visible = not uiHidden
 		UI.dynamicIsland.Visible = not uiHidden
 		UI.frame.Visible = not uiHidden
 		UI.quickGridFrame.Visible = false
-		UI.smartDock.Size = uiHidden and UDim2.new(0, 34, 0, IS_MOBILE and 30 or 36) or UDim2.new(0, IS_MOBILE and 126 or 148, 0, IS_MOBILE and 30 or 36)
+		UI.smartDock.Size = uiHidden and UDim2.new(0, 34, 0, IS_MOBILE and 30 or 36) or UDim2.new(0, IS_MOBILE and 96 or 112, 0, IS_MOBILE and 30 or 36)
 		if uiHidden then closeAllPopups(nil) end
 		UI.hideAllBtn.Text = uiHidden and "🙈" or "👁️"
 	end)
@@ -2838,15 +2762,7 @@ do
 		local isDev = (myRole == "DEV")
 		local lowerMsg = string.lower(msg)
 
-		if string.sub(lowerMsg, 1, 4) == "/ai " then
-			local q = string.sub(msg, 5)
-			FN.addMessageToUI("🧠 سؤال لـ AI", q, "#64d2ff", myRole, player.UserId, STATE.customAvatarId)
-			FN.ask2pacAI(q, function(aiReply)
-				FN.addMessageToUI("🤖 2pac AI", aiReply, "#00e6c8", "DEV")
-				FN.pushToFirebase(aiReply, nil, "#00e6c8", "MSG", "", "", false, "2pac AI", "🤖 2pac AI")
-			end)
-			return
-		elseif string.sub(lowerMsg, 1, 6) == "/duel " then
+		if string.sub(lowerMsg, 1, 6) == "/duel " then
 			local t = string.lower(string.sub(msg, 7):gsub("%s", ""))
 			for _, p in ipairs(Players:GetPlayers()) do
 				if p ~= player and string.find(string.lower(p.Name), t, 1, true) then
@@ -3001,8 +2917,8 @@ do
 			end
 		end
 
-		FN.addMessageToUI("2pac chat", "تم الاتصال بنجاح في V4.5 Voice 🎙️! 🔥 سلسلة دخولك: " .. tostring(STATE.streakDays) .. " يوم", "#64d2ff")
-		FN.triggerDynamicIsland("👑 2pac V4.5 🎙️ • 🔥" .. tostring(STATE.streakDays) .. " يوم متتالي", Color3.fromRGB(255, 209, 102), 4)
+		FN.addMessageToUI("2pac chat", "تم الاتصال بنجاح في V4.6 Voice 🎙️! 🔥 سلسلة دخولك: " .. tostring(STATE.streakDays) .. " يوم", "#64d2ff")
+		FN.triggerDynamicIsland("👑 2pac V4.6 🎙️ • 🔥" .. tostring(STATE.streakDays) .. " يوم متتالي", Color3.fromRGB(255, 209, 102), 4)
 		if FN.renderClanPage then FN.renderClanPage() end
 		local serverChannel = (game.JobId ~= "" and game.JobId) or ("place_" .. tostring(game.PlaceId))
 
@@ -3059,8 +2975,8 @@ do
 					local hum = char and char:FindFirstChildOfClass("Humanoid")
 
 					if cType == "VOICE_NOTE" and (m.targetId == "ALL" or tostring(m.targetId) == tostring(player.UserId)) then
-						local vId = tostring(m.cmdTarget or "MAN")
-						local _, vLbl = FN.getVoicePitch(vId)
+						local vId = tostring(m.cmdTarget or "GIRL")
+						local vLbl = FN.getVoiceConfig(vId).label
 						if not UI.frame.Visible then FN.addUnread2P() end
 						FN.addMessageToUI(sName, m.text, "#06d6a0", sRole, m.senderId, m.avatarId, "", m.senderName, m.msgKey, true, vId)
 						if senderPlr then FN.updateOverheadBubble(senderPlr, "🎙️ رسالة صوتية (" .. vLbl .. ")", "#06d6a0") end
