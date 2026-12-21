@@ -26,7 +26,7 @@ local STATE = {
 	globalUsersCache = {}, allUsersProfiles = {},
 	bubbleTimers = {}, selectedStyleIndex = 1, selectedThemeIndex = 1,
 	chatLocked = false, replyingToData = nil,
-	customAvatarId = "", userBioText = "2pac chat V3.5 ✨",
+	customAvatarId = "", userBioText = "2pac chat V4.0 RNG ✨",
 	activeChatMode = "SERVER_PUBLIC", xp = 0, level = 1, coins = 50,
 	likesCount = 0, clanTag = "", clanName = "", isClanOwner = false,
 	partnerName = "", unlockedItems = {},
@@ -90,13 +90,13 @@ local NAME_STYLES = {
 }
 
 local THEMES = {
-	{ name = "زجاجي داكن V3.5", bg = Color3.fromRGB(13, 15, 22), head = Color3.fromRGB(20, 23, 34), stroke = Color3.fromRGB(100, 210, 255), trans = 0.14 },
+	{ name = "زجاجي داكن V4", bg = Color3.fromRGB(13, 15, 22), head = Color3.fromRGB(20, 23, 34), stroke = Color3.fromRGB(100, 210, 255), trans = 0.14 },
 	{ name = "ذهبي ملكي", bg = Color3.fromRGB(22, 18, 13), head = Color3.fromRGB(34, 28, 19), stroke = Color3.fromRGB(255, 215, 0), trans = 0.14 },
 	{ name = "نيون سايبربانك", bg = Color3.fromRGB(20, 12, 34), head = Color3.fromRGB(34, 18, 56), stroke = Color3.fromRGB(255, 70, 210), trans = 0.12 },
 	{ name = "زجاجي شفاف", bg = Color3.fromRGB(18, 22, 30), head = Color3.fromRGB(26, 32, 44), stroke = Color3.fromRGB(180, 230, 255), trans = 0.34 }
 }
 
-local SETTINGS_FILE = "2pac_chat_v35_data.json"
+local SETTINGS_FILE = "2pac_chat_v40_data.json"
 FN.saveLocalSettings = function()
 	if writefile then
 		pcall(function()
@@ -180,7 +180,6 @@ FN.authFirebase = function()
 	end
 	return false
 end
-
 for _, old in ipairs(playerGui:GetChildren()) do
 	if old.Name == "2PAC_CHAT_UI" or string.sub(old.Name, 1, 11) == "2PAC_BUBBLE" then
 		old:Destroy()
@@ -234,7 +233,7 @@ do
 	diBtn.Size = UDim2.new(1, -16, 1, 0)
 	diBtn.Position = UDim2.new(0, 8, 0, 0)
 	diBtn.BackgroundTransparency = 1
-	diBtn.Text = "👑 2pac V3.5 • 🔥" .. tostring(STATE.streakDays) .. " يوم"
+	diBtn.Text = "👑 2pac V4 RNG • 🔥" .. tostring(STATE.streakDays) .. " يوم"
 	diBtn.TextColor3 = Color3.fromRGB(240, 244, 255)
 	diBtn.Font = Enum.Font.GothamBold
 	diBtn.TextSize = IS_MOBILE and 9.5 or 10.5
@@ -261,7 +260,7 @@ do
 		}):Play()
 		task.delay(durationSec or 4.5, function()
 			if diPulseId == curId and dynamicIsland and dynamicIsland.Parent then
-				diBtn.Text = "👑 2pac V3.5 • Lv." .. tostring(STATE.level) .. " • 🔥" .. tostring(STATE.streakDays)
+				diBtn.Text = "👑 2pac V4 • Lv." .. tostring(STATE.level) .. " • 🔥" .. tostring(STATE.streakDays)
 				diStroke.Color = Color3.fromRGB(100, 210, 255)
 				TweenService:Create(dynamicIsland, TweenInfo.new(0.22), {
 					Size = UDim2.new(0, IS_MOBILE and 170 or 215, 0, IS_MOBILE and 22 or 26)
@@ -281,6 +280,7 @@ FN.showCenterAnnouncement = function(senderLabel, roleType, msgText)
 	local col = (roleType == "QUEEN" and Color3.fromRGB(255, 110, 180)) or Color3.fromRGB(255, 215, 0)
 	FN.triggerDynamicIsland("📢 " .. senderLabel .. ": " .. msgText, col, 7)
 end
+
 FN.makeDraggable = function(dragHandle, targetFrame, saveKeyPrefix)
 	local dragging, dragStart, startPos = false, nil, nil
 	dragHandle.InputBegan:Connect(function(input)
@@ -418,7 +418,7 @@ do
 
 	UI.extMsgsBtn = makeGridCircle("📩", "رسائل", Color3.fromRGB(255, 209, 102))
 	UI.extGlobalBtn = makeGridCircle("🌍", "عالمي", Color3.fromRGB(6, 214, 160))
-	UI.extAurasBtn = makeGridCircle("🪽", "هالات", Color3.fromRGB(255, 225, 130))
+	UI.extAurasBtn = makeGridCircle("🌌", "هالات", Color3.fromRGB(255, 195, 90))
 	UI.extDuelBtn = makeGridCircle("⚔️", "تحدي", Color3.fromRGB(255, 95, 95))
 	UI.extDanceBtn = makeGridCircle("💃", "رقص", Color3.fromRGB(255, 165, 60))
 	UI.extSoundsBtn = makeGridCircle("🔊", "أصوات", Color3.fromRGB(100, 210, 255))
@@ -483,7 +483,6 @@ do
 		quickGridFrame.Visible = circlesOpen
 	end)
 end
-
 do
 	local curTheme = THEMES[STATE.selectedThemeIndex] or THEMES[1]
 	local fullW = IS_MOBILE and 300 or 355
@@ -547,7 +546,7 @@ do
 	typingLbl.Size = UDim2.new(0, 175, 0, 11)
 	typingLbl.Position = UDim2.new(0, 12, 0, 18)
 	typingLbl.BackgroundTransparency = 1
-	typingLbl.Text = "2pac chat V3.5 • 🔥" .. tostring(STATE.streakDays) .. " يوم"
+	typingLbl.Text = "2pac chat V4.0 RNG • 🔥" .. tostring(STATE.streakDays) .. " يوم"
 	typingLbl.TextColor3 = Color3.fromRGB(165, 175, 195)
 	typingLbl.Font = Enum.Font.GothamBold
 	typingLbl.TextSize = 9
@@ -562,7 +561,7 @@ do
 		typingLbl.TextColor3 = Color3.fromRGB(6, 214, 160)
 		task.delay(3, function()
 			if typingPulseId == tid and typingLbl and typingLbl.Parent then
-				typingLbl.Text = "2pac chat V3.5 • 🔥" .. tostring(STATE.streakDays) .. " يوم"
+				typingLbl.Text = "2pac chat V4.0 RNG • 🔥" .. tostring(STATE.streakDays) .. " يوم"
 				typingLbl.TextColor3 = Color3.fromRGB(165, 175, 195)
 			end
 		end)
@@ -680,11 +679,6 @@ do
 	navClanBtn.MouseButton1Click:Connect(function() FN.switchMainPage(pageClans, navClanBtn) if FN.renderClanPage then FN.renderClanPage() end end)
 	navShopBtn.MouseButton1Click:Connect(function() FN.switchMainPage(pageShop, navShopBtn) end)
 	navQuestBtn.MouseButton1Click:Connect(function() FN.switchMainPage(pageQuests, navQuestBtn) end)
-end
-do
-	local pageClans = UI.pageClans
-	local pageShop = UI.pageShop
-	local pageQuests = UI.pageQuests
 
 	local myClanLbl = Instance.new("TextLabel", pageClans)
 	myClanLbl.Size = UDim2.new(1, -18, 0, 20)
@@ -796,7 +790,6 @@ do
 		for _, c in ipairs(clansScroll:GetChildren()) do
 			if c:IsA("Frame") then c:Destroy() end
 		end
-
 		for reqUid, reqInfo in pairs(STATE.pendingClanRequests) do
 			local rRow = Instance.new("Frame", clansScroll)
 			rRow.Size = UDim2.new(1, -4, 0, 28)
@@ -826,9 +819,7 @@ do
 			accBtn.MouseButton1Click:Connect(function()
 				FN.playClickSound()
 				STATE.pendingClanRequests[reqUid] = nil
-				if FN.pushToFirebase then
-					FN.pushToFirebase(STATE.clanName, reqUid, "#06d6a0", "CLAN_ACC", STATE.clanTag, "", true)
-				end
+				if FN.pushToFirebase then FN.pushToFirebase(STATE.clanName, reqUid, "#06d6a0", "CLAN_ACC", STATE.clanTag, "", true) end
 				FN.showNiceToast("✅ قبلت " .. tostring(reqInfo.name) .. " في كلانك!", Color3.fromRGB(6, 214, 160))
 				FN.renderClanPage()
 			end)
@@ -845,9 +836,7 @@ do
 			rejBtn.MouseButton1Click:Connect(function()
 				FN.playClickSound()
 				STATE.pendingClanRequests[reqUid] = nil
-				if FN.pushToFirebase then
-					FN.pushToFirebase(STATE.clanName, reqUid, "#ff6b6b", "CLAN_REJ", STATE.clanTag, "", true)
-				end
+				if FN.pushToFirebase then FN.pushToFirebase(STATE.clanName, reqUid, "#ff6b6b", "CLAN_REJ", STATE.clanTag, "", true) end
 				FN.showNiceToast("❌ رفضت طلب " .. tostring(reqInfo.name), Color3.fromRGB(255, 107, 107))
 				FN.renderClanPage()
 			end)
@@ -864,9 +853,7 @@ do
 			table.insert(listAll, { tag = STATE.clanTag, name = STATE.clanName, owner = player.DisplayName, ownerId = tostring(player.UserId), pts = 100 })
 		end
 		table.sort(listAll, function(a, b) return (a.pts or 0) > (b.pts or 0) end)
-		for idx, cl in ipairs(listAll) do
-			addClanRowUI(cl.tag, cl.name, cl.owner, cl.ownerId, cl.pts, idx)
-		end
+		for idx, cl in ipairs(listAll) do addClanRowUI(cl.tag, cl.name, cl.owner, cl.ownerId, cl.pts, idx) end
 	end
 
 	createClanBtn.MouseButton1Click:Connect(function()
@@ -891,6 +878,10 @@ do
 		FN.showNiceToast("🎉 تم صنع كلان [" .. t .. "]!", Color3.fromRGB(6, 214, 160))
 	end)
 	FN.renderClanPage()
+end
+do
+	local pageShop = UI.pageShop
+	local pageQuests = UI.pageQuests
 
 	local shopScroll = Instance.new("ScrollingFrame", pageShop)
 	shopScroll.Position = UDim2.new(0, 9, 0, 4)
@@ -1114,14 +1105,14 @@ do
 		if string.find(ql, "مطور") or string.find(ql, "مالك") then
 			onResultCallback("المالك هو الأسطورة malk_55117 والمطورين IV_SEE و Fatima_093377 👑")
 		elseif string.find(ql, "هلو") or string.find(ql, "سلام") or string.find(ql, "مرحبا") or string.find(ql, "شلونك") or string.find(ql, "هلا") then
-			onResultCallback("هلا بيك يا غالي " .. player.DisplayName .. "! منور 2pac chat V3.5 ✨")
+			onResultCallback("هلا بيك يا غالي " .. player.DisplayName .. "! منور 2pac chat V4.0 RNG ✨")
 		elseif string.find(ql, "نكت") then
 			local jk = { "مرة واحد دخل بروكهافن اشترى قصر ونسى يقفل الباب، رجع لقى السيرفر كله نايم بصالته 😂", "محشش سألوه شنو أسرع شي بالدنيا؟ كال: الإشعار لما يجي من المطور malk_55117 ⚡😂" }
 			onResultCallback(jk[math.random(1, #jk)])
 		elseif string.find(ql, "لغز") or string.find(ql, "حزورة") then
 			onResultCallback("لغز: شي كل ما أخذت منه يكبر، وكل ما حطيت بيه يصغر؟ (الجواب: الحفرة 🕳️)")
 		else
-			onResultCallback("سؤال حلو يا " .. player.DisplayName .. "! استمتع بالميزات الواقعية في 2pac chat V3.5 👑")
+			onResultCallback("سؤال حلو يا " .. player.DisplayName .. "! استمتع بهالات Sol's RNG المتحركة في 2pac chat V4.0 🌌")
 		end
 	end
 
@@ -1815,27 +1806,28 @@ do
 		end)
 	end
 
-	-- 18 هالة واقعية ومختارة بعناية فائقة
-	local REALISTIC_18_AURAS = {
-		{ id = "ANGEL_WINGS_3D", ic = "🪽", n = "أجنحة الملاك 3D", mode = "WINGS_3D", c1 = Color3.fromRGB(245, 250, 255), c2 = Color3.fromRGB(255, 230, 150) },
-		{ id = "PHOENIX_WINGS_3D", ic = "🔥", n = "أجنحة العنقاء 3D", mode = "WINGS_3D", c1 = Color3.fromRGB(255, 110, 30), c2 = Color3.fromRGB(255, 210, 60) },
-		{ id = "DARK_WINGS_3D", ic = "🖤", n = "أجنحة الظلام 3D", mode = "WINGS_3D", c1 = Color3.fromRGB(90, 35, 130), c2 = Color3.fromRGB(200, 90, 255) },
-		{ id = "CRYSTAL_WINGS_3D", ic = "💎", n = "أجنحة الكرستال 3D", mode = "WINGS_3D", c1 = Color3.fromRGB(90, 220, 255), c2 = Color3.fromRGB(210, 250, 255) },
-		{ id = "GOLDEN_HALO", ic = "😇", n = "هالة الملاك الذهبية", mode = "HEAD_HALO", c1 = Color3.fromRGB(255, 220, 90), c2 = Color3.fromRGB(255, 250, 200) },
-		{ id = "ROYAL_CROWN_3D", ic = "👑", n = "التاج الملكي 3D", mode = "CROWN_3D", c1 = Color3.fromRGB(255, 215, 0), c2 = Color3.fromRGB(255, 245, 160) },
-		{ id = "REDBULL_3D", ic = "🥤", n = "ريد بول 3D الواقعية", mode = "REDBULL_3D", c1 = Color3.fromRGB(30, 120, 255), c2 = Color3.fromRGB(230, 40, 70) },
-		{ id = "TESLA_SPARKS", ic = "⚡", n = "شرارات برق تيسلا", mode = "BODY_SPARKS", tex = "rbxassetid://243098098", c1 = Color3.fromRGB(80, 215, 255), c2 = Color3.fromRGB(220, 248, 255) },
-		{ id = "DIVINE_GOLD", ic = "✨", n = "بريق النور الذهبي", mode = "BODY_SPARKS", tex = "rbxassetid://241594419", c1 = Color3.fromRGB(255, 215, 100), c2 = Color3.fromRGB(255, 248, 210) },
-		{ id = "CELESTIAL_GLOW", ic = "🌌", n = "الهالة السماوية", mode = "BODY_SPARKS", tex = "rbxassetid://241594419", c1 = Color3.fromRGB(110, 210, 255), c2 = Color3.fromRGB(230, 250, 255) },
-		{ id = "SAKURA_PETALS", ic = "🌸", n = "بتلات الكرز الناعمة", mode = "BODY_SPARKS", tex = "rbxassetid://241685484", c1 = Color3.fromRGB(255, 150, 200), c2 = Color3.fromRGB(255, 225, 240) },
-		{ id = "NEON_BUTTERFLIES", ic = "🦋", n = "فراشات الضوء", mode = "BODY_SPARKS", tex = "rbxassetid://241594419", c1 = Color3.fromRGB(185, 125, 255), c2 = Color3.fromRGB(120, 235, 255) },
-		{ id = "FROST_MIST", ic = "❄️", n = "صقيع الثلج الهادئ", mode = "BODY_SPARKS", tex = "rbxassetid://241594419", c1 = Color3.fromRGB(160, 240, 255), c2 = Color3.fromRGB(240, 252, 255) },
-		{ id = "BLUE_EMBER", ic = "🔵", n = "جمر اللهب الأزرق", mode = "BODY_SPARKS", tex = "rbxassetid://243098098", c1 = Color3.fromRGB(40, 150, 255), c2 = Color3.fromRGB(160, 230, 255) },
-		{ id = "LOVE_SPARKS", ic = "💗", n = "قلوب متوهجة ناعمة", mode = "BODY_SPARKS", tex = "rbxassetid://241594314", c1 = Color3.fromRGB(255, 90, 175), c2 = Color3.fromRGB(255, 195, 225) },
-		{ id = "EMERALD_DUST", ic = "💚", n = "غبار الزمرد الملكي", mode = "BODY_SPARKS", tex = "rbxassetid://241594419", c1 = Color3.fromRGB(20, 225, 160), c2 = Color3.fromRGB(180, 255, 225) },
-		{ id = "ROYAL_SIGIL", ic = "🌀", n = "ختم ملكي أرضي", mode = "GROUND_DEC", c1 = Color3.fromRGB(255, 215, 0), c2 = Color3.fromRGB(255, 245, 170) },
-		{ id = "CYBER_SIGIL", ic = "💠", n = "ختم سماوي أرضي", mode = "GROUND_DEC", c1 = Color3.fromRGB(0, 235, 220), c2 = Color3.fromRGB(150, 245, 255) }
+	-- 18 هالة متحركة 60 FPS على ستايل Sol's RNG بدون أي مربع أبيض (Texture = "")
+	local RNG_18_AURAS = {
+		{ id = "TON_618", ic = "🕳️", n = "BLACKHOLE: TON 618", title = "BLACKHOLE: TON 618", sub = "1 in 335,000", mode = "BLACKHOLE", c1 = Color3.fromRGB(255, 130, 30), c2 = Color3.fromRGB(255, 220, 100) },
+		{ id = "LUCKY_STAR", ic = "🍀", n = "Lucky Star", title = "★ LUCKY STAR ★", sub = "1 in 777,777", mode = "WINGS_GYRO", c1 = Color3.fromRGB(45, 235, 130), c2 = Color3.fromRGB(255, 225, 80) },
+		{ id = "DUSKREAVER", ic = "🌸", n = "Duskreaver", title = "DUSKREAVER", sub = "1 in 2,500,000", mode = "WINGS_GYRO", c1 = Color3.fromRGB(255, 115, 200), c2 = Color3.fromRGB(165, 95, 255) },
+		{ id = "WINDY_GALE", ic = "🍃", n = "Windy: Gale", title = "WINDY: GALE", sub = "1 in 7,500,000", mode = "VORTEX_WINGS", c1 = Color3.fromRGB(130, 230, 255), c2 = Color3.fromRGB(240, 252, 255) },
+		{ id = "SPACE_BREAKER", ic = "🌌", n = "SPACE / BREAKER", title = "SPACE / BREAKER", sub = "1 in 120,000,000", mode = "WINGS_GYRO", c1 = Color3.fromRGB(145, 85, 255), c2 = Color3.fromRGB(70, 205, 255) },
+		{ id = "SERAPHIM_ANGEL", ic = "🪽", n = "Seraphim Angel", title = "✦ SERAPHIM ✦", sub = "1 in 50,000,000", mode = "ANGEL_HALO", c1 = Color3.fromRGB(245, 250, 255), c2 = Color3.fromRGB(255, 215, 85) },
+		{ id = "SOLAR_FLARE", ic = "☀️", n = "Solar: Overdrive", title = "SOLAR: OVERDRIVE", sub = "1 in 15,000,000", mode = "GYRO_ORBS", c1 = Color3.fromRGB(255, 195, 35), c2 = Color3.fromRGB(255, 95, 30) },
+		{ id = "ABYSSAL_HUNTER", ic = "🌊", n = "Abyssal Hunter", title = "ABYSSAL HUNTER", sub = "1 in 100,000,000", mode = "VORTEX_WINGS", c1 = Color3.fromRGB(25, 120, 255), c2 = Color3.fromRGB(90, 230, 255) },
+		{ id = "BLOOD_LUST", ic = "🩸", n = "Bloodlust", title = "BLOODLUST", sub = "1 in 300,000,000", mode = "WINGS_GYRO", c1 = Color3.fromRGB(220, 15, 45), c2 = Color3.fromRGB(255, 85, 95) },
+		{ id = "ARCHANGEL", ic = "👑", n = "Archangel", title = "ARCHANGEL", sub = "1 in 250,000,000", mode = "ANGEL_HALO", c1 = Color3.fromRGB(255, 215, 0), c2 = Color3.fromRGB(255, 245, 175) },
+		{ id = "HYPER_VOLT", ic = "⚡", n = "Hyper-Volt", title = "HYPER-VOLT", sub = "1 in 7,500,000", mode = "GYRO_ORBS", c1 = Color3.fromRGB(165, 80, 255), c2 = Color3.fromRGB(90, 225, 255) },
+		{ id = "GLITCH_REALITY", ic = "👾", n = "Glitch: Reality", title = "G L I T C H", sub = "1 in 12,210,110", mode = "GYRO_ORBS", c1 = Color3.fromRGB(0, 255, 180), c2 = Color3.fromRGB(255, 45, 145) },
+		{ id = "IMPEACHED", ic = "⚔️", n = "Impeached", title = "IMPEACHED", sub = "1 in 200,000,000", mode = "WINGS_GYRO", c1 = Color3.fromRGB(190, 60, 255), c2 = Color3.fromRGB(255, 210, 90) },
+		{ id = "GENESIS", ic = "💠", n = "Chromatic: Genesis", title = "GENESIS", sub = "1 in 99,999,999", mode = "VORTEX_WINGS", c1 = Color3.fromRGB(235, 245, 255), c2 = Color3.fromRGB(120, 210, 255) },
+		{ id = "MATRIX_CORE", ic = "🔋", n = "Matrix: Overdrive", title = "MATRIX", sub = "1 in 50,000,000", mode = "GYRO_ORBS", c1 = Color3.fromRGB(20, 255, 120), c2 = Color3.fromRGB(170, 255, 200) },
+		{ id = "STARSCAPER", ic = "🌠", n = "Starscaper", title = "STARSCAPER", sub = "1 in 35,000,000", mode = "ANGEL_HALO", c1 = Color3.fromRGB(110, 175, 255), c2 = Color3.fromRGB(255, 190, 235) },
+		{ id = "FROST_BYTE", ic = "❄️", n = "Permafrost", title = "PERMAFROST", sub = "1 in 2,450,000", mode = "VORTEX_WINGS", c1 = Color3.fromRGB(140, 235, 255), c2 = Color3.fromRGB(240, 252, 255) },
+		{ id = "REDBULL_3D", ic = "🥤", n = "Red Bull 3D", title = "⚡ RED BULL ⚡", sub = "VIP EDITION", mode = "REDBULL_3D", c1 = Color3.fromRGB(30, 120, 255), c2 = Color3.fromRGB(235, 40, 70) }
 	}
+	UI.RNG_18_AURAS = RNG_18_AURAS
 
 	local activeAuraConns = {}
 	FN.clearPlayerAuraVisual = function(uidStr)
@@ -1846,11 +1838,80 @@ do
 		local plr = Players:GetPlayerByUserId(tonumber(uidStr))
 		if plr and plr.Character then
 			for _, obj in ipairs(plr.Character:GetDescendants()) do
-				if obj.Name == "2PAC_REAL_AURA" then
+				if obj.Name == "2PAC_RNG_AURA" then
 					obj:Destroy()
 				end
 			end
 		end
+	end
+
+	local function makeSoftCircleParticles(parentObj, c1, c2, rate, szStart, speedVal, dragVal)
+		local pe = Instance.new("ParticleEmitter", parentObj)
+		pe.Name = "2PAC_RNG_AURA"
+		pe.Texture = "" -- دوائر ضوئية ناعمة من المحرك بدون أي مربع أبيض
+		pe.Color = ColorSequence.new(c1, c2)
+		pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, szStart), NumberSequenceKeypoint.new(1, 0) })
+		pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+		pe.Rate = rate
+		pe.Lifetime = NumberRange.new(0.7, 1.3)
+		pe.Speed = NumberRange.new(speedVal * 0.6, speedVal)
+		pe.SpreadAngle = Vector2.new(180, 180)
+		pe.Drag = dragVal or 2
+		pe.LightEmission = 1
+		return pe
+	end
+
+	local function buildSculptedWings(folder, hrp, c1, c2)
+		local wingAtts = {}
+		for side = -1, 1, 2 do
+			-- 3 ريشات ضوئية منحنية لكل جناح تعطي شكل أجنحة Lucky Star و Space/Breaker
+			for tier = 1, 3 do
+				local aRoot = Instance.new("Attachment", hrp)
+				aRoot.Name = "2PAC_RNG_AURA"
+				aRoot.Position = Vector3.new(side * 0.35, 0.9 - (tier * 0.25), 0.65)
+
+				local aTip = Instance.new("Attachment", hrp)
+				aTip.Name = "2PAC_RNG_AURA"
+				aTip.Position = Vector3.new(side * (3.1 - tier * 0.45), 1.8 - (tier * 0.65), 1.35 + (tier * 0.15))
+
+				local bm = Instance.new("Beam", folder)
+				bm.Attachment0 = aRoot
+				bm.Attachment1 = aTip
+				bm.CurveSize0 = 0.95
+				bm.CurveSize1 = -0.65
+				bm.Width0 = 1.45 - (tier * 0.2)
+				bm.Width1 = 0.12
+				bm.Color = ColorSequence.new(c1, c2)
+				bm.Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0.25),
+					NumberSequenceKeypoint.new(0.6, 0.45),
+					NumberSequenceKeypoint.new(1, 0.95)
+				})
+				bm.LightEmission = 1
+				table.insert(wingAtts, { att = aTip, side = side, tier = tier, bm = bm })
+			end
+		end
+		return wingAtts
+	end
+
+	local function buildGyroRings(folder, hrp, c1, c2)
+		local rings = {}
+		for i = 1, 2 do
+			local p = Instance.new("Part", folder)
+			p.Size = Vector3.new(0.1, 0.1, 0.1)
+			p.Transparency = 0.25
+			p.Material = Enum.Material.Neon
+			p.Color = (i == 1) and c1 or c2
+			p.Anchored = true
+			p.CanCollide = false
+
+			local m = Instance.new("SpecialMesh", p)
+			m.MeshType = Enum.MeshType.FileMesh
+			m.MeshId = "rbxassetid://3270017" -- حلقة دائرية رفيعة 3D
+			m.Scale = (i == 1) and Vector3.new(5.4, 5.4, 0.6) or Vector3.new(4.2, 4.2, 0.5)
+			table.insert(rings, { part = p, idx = i })
+		end
+		return rings
 	end
 
 	FN.applyPlayerAuraVisual = function(plr, auraId)
@@ -1860,7 +1921,7 @@ do
 		if not auraId or auraId == "NONE" or auraId == "" then return end
 
 		local cfg = nil
-		for _, a in ipairs(REALISTIC_18_AURAS) do
+		for _, a in ipairs(RNG_18_AURAS) do
 			if a.id == auraId then cfg = a break end
 		end
 		if not cfg then return end
@@ -1871,157 +1932,183 @@ do
 		if not hrp then return end
 
 		local folder = Instance.new("Folder", char)
-		folder.Name = "2PAC_REAL_AURA"
+		folder.Name = "2PAC_RNG_AURA"
 
 		local light = Instance.new("PointLight", hrp)
-		light.Name = "2PAC_REAL_AURA"
+		light.Name = "2PAC_RNG_AURA"
 		light.Color = cfg.c1
-		light.Range = 13
-		light.Brightness = 1.5
+		light.Range = 16
+		light.Brightness = 2.2
 
-		local animObjs = {}
-		if cfg.mode == "WINGS_3D" then
-			-- أجنحة ثلاثية الأبعاد واقعية (SpecialMesh) ترفرف بنعومة خلف الظهر + ريش متساقط ناعم
-			local wingPart = Instance.new("Part", folder)
-			wingPart.Size = Vector3.new(0.1, 0.1, 0.1)
-			wingPart.Transparency = 1
-			wingPart.Anchored = true
-			wingPart.CanCollide = false
+		-- عنوان الهالة المتوهج فوق الرأس (RNG Title Billboard)
+		local titleBb = Instance.new("BillboardGui", folder)
+		titleBb.Size = UDim2.new(0, 240, 0, 44)
+		titleBb.StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0)
+		titleBb.AlwaysOnTop = true
+		titleBb.MaxDistance = 120
+		titleBb.Adornee = head
 
-			local mesh = Instance.new("SpecialMesh", wingPart)
-			mesh.MeshType = Enum.MeshType.FileMesh
-			mesh.MeshId = "rbxassetid://19367766"
-			mesh.TextureId = "rbxassetid://19367754"
-			mesh.VertexColor = Vector3.new(cfg.c1.R, cfg.c1.G, cfg.c1.B)
-			mesh.Scale = Vector3.new(1.35, 1.35, 1.35)
+		local tMain = Instance.new("TextLabel", titleBb)
+		tMain.Size = UDim2.new(1, 0, 0, 24)
+		tMain.BackgroundTransparency = 1
+		tMain.Text = cfg.title
+		tMain.TextColor3 = cfg.c1
+		tMain.TextStrokeColor3 = Color3.new(0, 0, 0)
+		tMain.TextStrokeTransparency = 0.2
+		tMain.Font = Enum.Font.Fantasy
+		tMain.TextSize = 18
 
-			local pe = Instance.new("ParticleEmitter", wingPart)
-			pe.Texture = "rbxassetid://241685484"
-			pe.Color = ColorSequence.new(cfg.c1, cfg.c2)
-			pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.42), NumberSequenceKeypoint.new(1, 0) })
-			pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) })
-			pe.Rate = 20
-			pe.Lifetime = NumberRange.new(0.8, 1.3)
-			pe.Speed = NumberRange.new(0.4, 1.1)
-			pe.SpreadAngle = Vector2.new(35, 35)
-			pe.LightEmission = 0.85
+		local tSub = Instance.new("TextLabel", titleBb)
+		tSub.Size = UDim2.new(1, 0, 0, 16)
+		tSub.Position = UDim2.new(0, 0, 0, 22)
+		tSub.BackgroundTransparency = 1
+		tSub.Text = cfg.sub
+		tSub.TextColor3 = cfg.c2
+		tSub.TextStrokeColor3 = Color3.new(0, 0, 0)
+		tSub.TextStrokeTransparency = 0.3
+		tSub.Font = Enum.Font.GothamBold
+		tSub.TextSize = 11
 
-			if cfg.id == "ANGEL_WINGS_3D" then
-				local hAtt = Instance.new("Attachment", head)
-				hAtt.Name = "2PAC_REAL_AURA"
-				hAtt.Position = Vector3.new(0, 1.15, 0)
-				local hPe = Instance.new("ParticleEmitter", hAtt)
-				hPe.Texture = "rbxassetid://241594419"
-				hPe.Color = ColorSequence.new(cfg.c2)
-				hPe.Size = NumberSequence.new(0.24, 0)
-				hPe.Rate = 18
-				hPe.Lifetime = NumberRange.new(0.45, 0.7)
-				hPe.Speed = NumberRange.new(0.05, 0.15)
-				hPe.LightEmission = 1
-			end
-			table.insert(animObjs, { wing = wingPart })
-		elseif cfg.mode == "HEAD_HALO" then
-			local hAtt = Instance.new("Attachment", head)
-			hAtt.Name = "2PAC_REAL_AURA"
-			hAtt.Position = Vector3.new(0, 1.2, 0)
-			local pe = Instance.new("ParticleEmitter", hAtt)
-			pe.Texture = "rbxassetid://241594419"
-			pe.Color = ColorSequence.new(cfg.c1, cfg.c2)
-			pe.Size = NumberSequence.new(0.26, 0.05)
-			pe.Transparency = NumberSequence.new(0.05, 1)
-			pe.Rate = 38
-			pe.Lifetime = NumberRange.new(0.45, 0.65)
-			pe.Speed = NumberRange.new(0.05, 0.15)
-			pe.LightEmission = 1
-			table.insert(animObjs, { haloAtt = hAtt })
-		elseif cfg.mode == "CROWN_3D" then
-			local crownPart = Instance.new("Part", folder)
-			crownPart.Size = Vector3.new(0.1, 0.1, 0.1)
-			crownPart.Transparency = 1
-			crownPart.Anchored = true
-			crownPart.CanCollide = false
+		makeSoftCircleParticles(hrp, cfg.c1, cfg.c2, 22, 0.28, 2.2, 1.5)
 
-			local mesh = Instance.new("SpecialMesh", crownPart)
-			mesh.MeshType = Enum.MeshType.FileMesh
-			mesh.MeshId = "rbxassetid://1078075"
-			mesh.TextureId = "rbxassetid://1078071"
-			mesh.Scale = Vector3.new(1.15, 1.15, 1.15)
+		local stateAnim = { tMain = tMain, titleBb = titleBb }
+		if cfg.mode == "BLACKHOLE" then
+			-- ثقب أسود TON 618 مطابق لصورتك: كرة سوداء معتمة + حلقات طاقة برتقالية وذهبية متوهجة تدور
+			local core = Instance.new("Part", folder)
+			core.Shape = Enum.PartType.Ball
+			core.Size = Vector3.new(3.2, 3.2, 3.2)
+			core.Color = Color3.new(0, 0, 0)
+			core.Material = Enum.Material.SmoothPlastic
+			core.Anchored = true
+			core.CanCollide = false
 
-			local pe = Instance.new("ParticleEmitter", crownPart)
-			pe.Texture = "rbxassetid://241594419"
-			pe.Color = ColorSequence.new(cfg.c1, cfg.c2)
-			pe.Size = NumberSequence.new(0.2, 0)
-			pe.Rate = 12
-			pe.Lifetime = NumberRange.new(0.6, 1.0)
-			pe.Speed = NumberRange.new(0.3, 0.8)
-			pe.LightEmission = 1
-			table.insert(animObjs, { crown = crownPart })
+			local disk1 = Instance.new("Part", folder)
+			disk1.Size = Vector3.new(0.1, 0.1, 0.1)
+			disk1.Color = cfg.c1
+			disk1.Material = Enum.Material.Neon
+			disk1.Transparency = 0.12
+			disk1.Anchored = true
+			disk1.CanCollide = false
+			local m1 = Instance.new("SpecialMesh", disk1)
+			m1.MeshType = Enum.MeshType.FileMesh
+			m1.MeshId = "rbxassetid://3270017"
+			m1.Scale = Vector3.new(7.2, 7.2, 1.4)
+
+			local disk2 = Instance.new("Part", folder)
+			disk2.Size = Vector3.new(0.1, 0.1, 0.1)
+			disk2.Color = cfg.c2
+			disk2.Material = Enum.Material.Neon
+			disk2.Transparency = 0.2
+			disk2.Anchored = true
+			disk2.CanCollide = false
+			local m2 = Instance.new("SpecialMesh", disk2)
+			m2.MeshType = Enum.MeshType.FileMesh
+			m2.MeshId = "rbxassetid://3270017"
+			m2.Scale = Vector3.new(5.4, 5.4, 2.2)
+
+			makeSoftCircleParticles(core, cfg.c1, cfg.c2, 32, 0.32, -3.5, 0)
+			stateAnim.bh = { core = core, disk1 = disk1, disk2 = disk2 }
+		elseif cfg.mode == "WINGS_GYRO" then
+			stateAnim.wings = buildSculptedWings(folder, hrp, cfg.c1, cfg.c2)
+			stateAnim.rings = buildGyroRings(folder, hrp, cfg.c1, cfg.c2)
+		elseif cfg.mode == "VORTEX_WINGS" then
+			stateAnim.wings = buildSculptedWings(folder, hrp, cfg.c1, cfg.c2)
+			stateAnim.rings = buildGyroRings(folder, hrp, cfg.c1, cfg.c2)
+		elseif cfg.mode == "ANGEL_HALO" then
+			stateAnim.wings = buildSculptedWings(folder, hrp, cfg.c1, cfg.c2)
+			local halo = Instance.new("Part", folder)
+			halo.Size = Vector3.new(0.1, 0.1, 0.1)
+			halo.Color = cfg.c2
+			halo.Material = Enum.Material.Neon
+			halo.Transparency = 0.15
+			halo.Anchored = true
+			halo.CanCollide = false
+			local hm = Instance.new("SpecialMesh", halo)
+			hm.MeshType = Enum.MeshType.FileMesh
+			hm.MeshId = "rbxassetid://3270017"
+			hm.Scale = Vector3.new(1.65, 1.65, 0.35)
+			stateAnim.halo = halo
+		elseif cfg.mode == "GYRO_ORBS" then
+			stateAnim.rings = buildGyroRings(folder, hrp, cfg.c1, cfg.c2)
 		elseif cfg.mode == "REDBULL_3D" then
 			local canPart = Instance.new("Part", folder)
 			canPart.Size = Vector3.new(0.1, 0.1, 0.1)
 			canPart.Transparency = 1
 			canPart.Anchored = true
 			canPart.CanCollide = false
-
 			local mesh = Instance.new("SpecialMesh", canPart)
 			mesh.MeshType = Enum.MeshType.FileMesh
 			mesh.MeshId = "rbxassetid://10470609"
 			mesh.TextureId = "rbxassetid://146818455"
-			mesh.Scale = Vector3.new(1.3, 1.3, 1.3)
-
-			local pe = Instance.new("ParticleEmitter", canPart)
-			pe.Texture = "rbxassetid://243098098"
-			pe.Color = ColorSequence.new(cfg.c1, cfg.c2)
-			pe.Size = NumberSequence.new(0.22, 0)
-			pe.Rate = 15
-			pe.Lifetime = NumberRange.new(0.4, 0.7)
-			pe.Speed = NumberRange.new(0.5, 1.2)
-			pe.LightEmission = 1
-			table.insert(animObjs, { can = canPart })
-		elseif cfg.mode == "GROUND_DEC" then
-			local p = Instance.new("Part", folder)
-			p.Size = Vector3.new(4.6, 0.01, 4.6)
-			p.Transparency = 1
-			p.Anchored = true
-			p.CanCollide = false
-
-			local dec = Instance.new("Decal", p)
-			dec.Face = Enum.NormalId.Top
-			dec.Texture = "rbxassetid://4834067"
-			dec.Color3 = cfg.c1
-			table.insert(animObjs, { ground = p })
-		else
-			local pe = Instance.new("ParticleEmitter", hrp)
-			pe.Name = "2PAC_REAL_AURA"
-			pe.Texture = cfg.tex or "rbxassetid://241594419"
-			pe.Color = ColorSequence.new(cfg.c1, cfg.c2)
-			pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.36), NumberSequenceKeypoint.new(1, 0) })
-			pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) })
-			pe.Rate = 20
-			pe.Lifetime = NumberRange.new(0.9, 1.4)
-			pe.Speed = NumberRange.new(0.8, 1.8)
-			pe.LightEmission = 0.9
+			mesh.Scale = Vector3.new(1.35, 1.35, 1.35)
+			stateAnim.can = canPart
 		end
-
+		UI.applyAuraAnimationLoop(uidStr, hrp, head, folder, cfg, stateAnim)
+	end
+end
+do
+	local activeAuraConns = {}
+	UI.applyAuraAnimationLoop = function(uidStr, hrp, head, folder, cfg, s)
+		if activeAuraConns[uidStr] then
+			activeAuraConns[uidStr]:Disconnect()
+			activeAuraConns[uidStr] = nil
+		end
 		local ang = 0
 		activeAuraConns[uidStr] = RunService.Heartbeat:Connect(function(dt)
 			if not hrp or not hrp.Parent or not folder.Parent then
-				FN.clearPlayerAuraVisual(uidStr)
+				if activeAuraConns[uidStr] then
+					activeAuraConns[uidStr]:Disconnect()
+					activeAuraConns[uidStr] = nil
+				end
 				return
 			end
-			ang = ang + (dt * 2.5)
-			if cfg.mode == "WINGS_3D" and animObjs[1] then
-				local sway = math.sin(ang * 1.8) * 0.06
-				animObjs[1].wing.CFrame = hrp.CFrame * CFrame.new(0, 0.55 + sway, 0.78) * CFrame.Angles(math.rad(6 + sway * 40), 0, 0)
-			elseif cfg.mode == "HEAD_HALO" and animObjs[1] then
-				animObjs[1].haloAtt.Position = Vector3.new(math.cos(ang * 2.6) * 0.65, 1.2, math.sin(ang * 2.6) * 0.65)
-			elseif cfg.mode == "CROWN_3D" and animObjs[1] and head then
-				animObjs[1].crown.CFrame = CFrame.new(head.Position + Vector3.new(0, 1.35 + math.sin(ang) * 0.07, 0)) * CFrame.Angles(0, ang * 0.8, 0)
-			elseif cfg.mode == "REDBULL_3D" and animObjs[1] then
-				local pos = hrp.Position + Vector3.new(math.cos(ang) * 2.1, math.sin(ang * 1.6) * 0.2, math.sin(ang) * 2.1)
-				animObjs[1].can.CFrame = CFrame.new(pos) * CFrame.Angles(0, -ang, 0)
-			elseif cfg.mode == "GROUND_DEC" and animObjs[1] then
-				animObjs[1].ground.CFrame = CFrame.new(hrp.Position - Vector3.new(0, 2.92, 0)) * CFrame.Angles(0, ang * 0.8, 0)
+			ang = ang + (dt * 2.6)
+			local cf = hrp.CFrame
+
+			-- طفو العنوان المتوهج فوق الرأس بنعومة
+			if s.titleBb then
+				s.titleBb.StudsOffsetWorldSpace = Vector3.new(0, 3.15 + math.sin(ang * 1.6) * 0.18, 0)
+			end
+
+			-- حركة الثقب الأسود TON 618 خلف الظهر
+			if s.bh then
+				local bhCenter = cf * CFrame.new(0, 0.8, 2.2)
+				s.bh.core.CFrame = bhCenter
+				s.bh.disk1.CFrame = bhCenter * CFrame.Angles(math.rad(72), ang * 2.5, math.sin(ang) * 0.25)
+				s.bh.disk2.CFrame = bhCenter * CFrame.Angles(math.rad(-20), -ang * 3.2, ang)
+			end
+
+			-- رفرفة الأجنحة الضوئية الشفافة بانسيابية 60 FPS
+			if s.wings then
+				local flap = math.sin(ang * 2.1) * 0.42
+				for _, w in ipairs(s.wings) do
+					local baseSpread = (3.1 - w.tier * 0.45) + flap
+					local baseHeight = (1.8 - w.tier * 0.65) + flap * 0.45
+					local baseBack = (1.35 + w.tier * 0.15) - flap * 0.35
+					w.att.Position = Vector3.new(w.side * baseSpread, baseHeight, baseBack)
+				end
+			end
+
+			-- دوران الحلقات المائلة حول اللاعب وتحت الأقدام
+			if s.rings then
+				for _, r in ipairs(s.rings) do
+					if r.idx == 1 then
+						r.part.CFrame = CFrame.new(cf.Position - Vector3.new(0, 2.85, 0)) * CFrame.Angles(math.rad(90), ang * 1.5, 0)
+					else
+						r.part.CFrame = CFrame.new(cf.Position + Vector3.new(0, 0.2, 0)) * CFrame.Angles(math.rad(65) + math.sin(ang) * 0.3, -ang * 2.2, math.cos(ang) * 0.3)
+					end
+				end
+			end
+
+			-- دوران هالة الملاك فوق الرأس
+			if s.halo and head then
+				s.halo.CFrame = CFrame.new(head.Position + Vector3.new(0, 1.25 + math.sin(ang * 2) * 0.06, 0)) * CFrame.Angles(math.rad(90), ang * 2, 0)
+			end
+
+			-- دوران علبة ريد بول 3D
+			if s.can then
+				local pos = cf.Position + Vector3.new(math.cos(ang) * 2.1, math.sin(ang * 1.8) * 0.22, math.sin(ang) * 2.1)
+				s.can.CFrame = CFrame.new(pos) * CFrame.Angles(0, -ang, 0)
 			end
 		end)
 	end
@@ -2033,10 +2120,9 @@ do
 		end
 	end)
 
-	-- واجهة الهالات الشبكية المنظّمة (Grid UI فخمة ومرتبة)
-	local aurasWin = makePopupWin(335, 300, Color3.fromRGB(255, 225, 130), 26)
+	local aurasWin = UI.makePopupWin(335, 300, Color3.fromRGB(255, 195, 90), 26)
 	UI.aurasWin = aurasWin
-	addPopupHeader(aurasWin, "🪽 معرض الهالات الواقعية (18 هالة)", Color3.fromRGB(255, 230, 150), 26)
+	UI.addPopupHeader(aurasWin, "🌌 هالات Sol's RNG المتحركة (18 هالة)", Color3.fromRGB(255, 215, 110), 26)
 
 	local offAuraBtn = Instance.new("TextButton", aurasWin)
 	offAuraBtn.Position = UDim2.new(0, 12, 0, 34)
@@ -2058,7 +2144,7 @@ do
 	awGrid.ZIndex = 27
 
 	local gLay = Instance.new("UIGridLayout", awGrid)
-	gLay.CellSize = UDim2.new(0.482, 0, 0, 44)
+	gLay.CellSize = UDim2.new(0.482, 0, 0, 46)
 	gLay.CellPadding = UDim2.new(0.032, 0, 0, 6)
 	gLay:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
 		awGrid.CanvasSize = UDim2.new(0, 0, 0, gLay.AbsoluteContentSize.Y + 8)
@@ -2083,7 +2169,7 @@ do
 		FN.showNiceToast("🛑 تم إطفاء الهالة", Color3.fromRGB(255, 120, 135))
 	end)
 
-	for _, au in ipairs(REALISTIC_18_AURAS) do
+	for _, au in ipairs(UI.RNG_18_AURAS) do
 		local card = Instance.new("TextButton", awGrid)
 		card.BackgroundColor3 = Color3.fromRGB(22, 25, 36)
 		card.Text = ""
@@ -2102,16 +2188,27 @@ do
 		icLbl.ZIndex = 29
 
 		local nmLbl = Instance.new("TextLabel", card)
-		nmLbl.Size = UDim2.new(1, -38, 1, -4)
-		nmLbl.Position = UDim2.new(0, 34, 0, 2)
+		nmLbl.Size = UDim2.new(1, -38, 0, 24)
+		nmLbl.Position = UDim2.new(0, 34, 0, 3)
 		nmLbl.BackgroundTransparency = 1
 		nmLbl.Text = au.n
 		nmLbl.TextColor3 = au.c1
 		nmLbl.Font = Enum.Font.GothamBold
 		nmLbl.TextSize = 10
-		nmLbl.TextWrapped = true
+		nmLbl.TextTruncate = Enum.TextTruncate.AtEnd
 		nmLbl.TextXAlignment = Enum.TextXAlignment.Left
 		nmLbl.ZIndex = 29
+
+		local subLbl = Instance.new("TextLabel", card)
+		subLbl.Size = UDim2.new(1, -38, 0, 14)
+		subLbl.Position = UDim2.new(0, 34, 0, 26)
+		subLbl.BackgroundTransparency = 1
+		subLbl.Text = au.sub
+		subLbl.TextColor3 = Color3.fromRGB(165, 175, 195)
+		subLbl.Font = Enum.Font.Gotham
+		subLbl.TextSize = 8.5
+		subLbl.TextXAlignment = Enum.TextXAlignment.Left
+		subLbl.ZIndex = 29
 
 		auraCards[au.id] = { btn = card, stroke = st }
 		card.MouseButton1Click:Connect(function()
@@ -2124,7 +2221,7 @@ do
 			FN.applyPlayerAuraVisual(player, STATE.currentMyAura)
 			FN.syncMyExtrasToFirebase()
 			refreshAuraCardsUI()
-			FN.showNiceToast(STATE.currentMyAura == "NONE" and "🪽 تم إطفاء الهالة" or (au.ic .. " شغّلت: " .. au.n), au.c1)
+			FN.showNiceToast(STATE.currentMyAura == "NONE" and "🛑 تم إطفاء الهالة" or (au.ic .. " شغّلت: " .. au.n), au.c1)
 		end)
 	end
 end
@@ -2352,11 +2449,10 @@ do
 			cineColor.TintColor = flt.c
 		end)
 	end
-end
-do
+
 	local aboutWin = UI.makePopupWin(300, 245, Color3.fromRGB(255, 215, 0), 26)
 	UI.aboutWin = aboutWin
-	UI.addPopupHeader(aboutWin, "👑 عنا • 2pac chat V3.5", Color3.fromRGB(255, 215, 0), 26)
+	UI.addPopupHeader(aboutWin, "👑 عنا • 2pac chat V4.0 RNG", Color3.fromRGB(255, 215, 0), 26)
 	local abTxt = Instance.new("TextLabel", aboutWin)
 	abTxt.Size = UDim2.new(1, -24, 1, -44)
 	abTxt.Position = UDim2.new(0, 12, 0, 36)
@@ -2366,7 +2462,7 @@ do
 	abTxt.TextSize = 11.5
 	abTxt.TextWrapped = true
 	abTxt.ZIndex = 27
-	abTxt.Text = "المالك: @malk_55117\nالمطورين: @IV_SEE • @Fatima_093377\nالملك: @hussen_1435hh • الملكة: @Haya123ooh\n\nتيك توك:\nsandiha.1021 | ll_kurdi_ll\n\nالحقوق © 2pac chat V3.5"
+	abTxt.Text = "المالك: @malk_55117\nالمطورين: @IV_SEE • @Fatima_093377\nالملك: @hussen_1435hh • الملكة: @Haya123ooh\n\nتيك توك:\nsandiha.1021 | ll_kurdi_ll\n\nالحقوق © 2pac chat V4.0"
 
 	local cmdsWin = UI.makePopupWin(320, 270, Color3.fromRGB(255, 110, 180), 26)
 	UI.cmdsWin = cmdsWin
@@ -2782,8 +2878,8 @@ do
 			end
 		end
 
-		FN.addMessageToUI("2pac chat", "تم الاتصال بنجاح في V3.5! 🔥 سلسلة دخولك: " .. tostring(STATE.streakDays) .. " يوم", "#64d2ff")
-		FN.triggerDynamicIsland("👑 2pac V3.5 • 🔥" .. tostring(STATE.streakDays) .. " يوم متتالي", Color3.fromRGB(255, 209, 102), 4)
+		FN.addMessageToUI("2pac chat", "تم الاتصال بنجاح في V4.0 RNG! 🔥 سلسلة دخولك: " .. tostring(STATE.streakDays) .. " يوم", "#64d2ff")
+		FN.triggerDynamicIsland("👑 2pac V4.0 • 🔥" .. tostring(STATE.streakDays) .. " يوم متتالي", Color3.fromRGB(255, 209, 102), 4)
 		if FN.renderClanPage then FN.renderClanPage() end
 		local serverChannel = (game.JobId ~= "" and game.JobId) or ("place_" .. tostring(game.PlaceId))
 
