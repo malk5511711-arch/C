@@ -23,28 +23,30 @@ local camView = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize
 local IS_MOBILE = (camView.X < 760) or ((camView.X / math.max(1, camView.Y)) > 1.85)
 
 local STATE = {
-	idToken = nil, dmTargetUser = nil, rpRemote = nil, colorRemote = nil,
-	sessionStartTime = os.time() - 5, seenMsgIds = {}, activeUsersCache = {},
-	globalUsersCache = {}, recentDMs = {}, announcedJoins = {}, allUsersProfiles = {},
+	idToken = nil, dmTargetUser = nil,
+	sessionStartTime = os.time() - 5, seenMsgIds = {},
+	globalUsersCache = {}, recentDMs = {}, allUsersProfiles = {},
 	bubbleTimers = {}, selectedStyleIndex = 1, selectedThemeIndex = 1,
-	slowModeSeconds = 1.5, lastPublicMsgTick = 0, chatLocked = false,
-	myChatFrozen = false, espEnabled = true, replyingToData = nil,
+	chatLocked = false, replyingToData = nil,
 	customAvatarId = "", userBioText = "2pac chat V2.5 ✨",
 	activeChatMode = "SERVER_PUBLIC", xp = 0, level = 1, coins = 50,
 	likesCount = 0, clanTag = "", clanName = "", isClanOwner = false,
-	partnerName = "", partnerUserId = "", unlockedItems = {},
+	partnerName = "", unlockedItems = {},
 	dailyMsgsSent = 0, dailyAuraUsed = false, dailyGamePlayed = false, dailyBoxClaimed = false,
-	currentMyAura = "NONE", activeMySongId = "", activeMySongName = "", activeMySongUrl = "",
-	muteOthersMusic = false, activeMyEmote = "", pinnedText = "", lastTouchTick = tick(),
+	currentMyAura = "NONE", activeMySongId = "", activeMySongName = "",
+	muteOthersMusic = false, lastTouchTick = tick(),
 	unreadTotal2P = 0, unreadPrivateDM = 0, onlineCount = 1,
 	dockPosX = IS_MOBILE and 112 or 165, dockPosY = IS_MOBILE and 6 or 8,
 	chatPosX = IS_MOBILE and 8 or 12, chatPosY = IS_MOBILE and 64 or 74,
-	savedTracks = {}
+	savedTracks = {}, pendingClanRequests = {}
 }
 
 local UI, FN = {}, {}
 
-local function isOwner(u) return tostring(u or "") == OWNER_USERNAME end
+local function isOwner(u)
+	return tostring(u or "") == OWNER_USERNAME
+end
+
 local function getRole(u)
 	u = tostring(u or "")
 	local ul = string.lower(u)
@@ -54,7 +56,11 @@ local function getRole(u)
 	if ADMINS[u] or tempAdmins[ul] then return "ADMIN" end
 	return "USER"
 end
-local function isStaffRole(r) return r == "DEV" or r == "ADMIN" or r == "KING" or r == "QUEEN" end
+
+local function isStaffRole(r)
+	return r == "DEV" or r == "ADMIN" or r == "KING" or r == "QUEEN"
+end
+
 local function formatRoleName(dName, r, rawUser, lvlNum, cTag, pPartner)
 	local b = dName
 	if r == "DEV" then b = dName .. " (المطور)"
@@ -99,8 +105,8 @@ FN.saveLocalSettings = function()
 				bio = STATE.userBioText, avatar = STATE.customAvatarId,
 				xp = STATE.xp, level = STATE.level, coins = STATE.coins, likes = STATE.likesCount,
 				clanTag = STATE.clanTag, clanName = STATE.clanName, isClanOwner = STATE.isClanOwner,
-				partnerName = STATE.partnerName, partnerUserId = STATE.partnerUserId,
-				unlockedItems = STATE.unlockedItems, savedTracks = STATE.savedTracks,
+				partnerName = STATE.partnerName, unlockedItems = STATE.unlockedItems,
+				savedTracks = STATE.savedTracks,
 				dockPosX = STATE.dockPosX, dockPosY = STATE.dockPosY,
 				chatPosX = STATE.chatPosX, chatPosY = STATE.chatPosY
 			}))
@@ -124,7 +130,6 @@ if isfile and readfile and isfile(SETTINGS_FILE) then
 			STATE.clanName = tostring(d.clanName or "")
 			STATE.isClanOwner = (d.isClanOwner == true)
 			STATE.partnerName = tostring(d.partnerName or "")
-			STATE.partnerUserId = tostring(d.partnerUserId or "")
 			STATE.unlockedItems = type(d.unlockedItems) == "table" and d.unlockedItems or {}
 			STATE.savedTracks = type(d.savedTracks) == "table" and d.savedTracks or {}
 			STATE.dockPosX = tonumber(d.dockPosX) or STATE.dockPosX
@@ -154,12 +159,17 @@ end
 
 FN.authFirebase = function()
 	local res = FN.sendRequest("https://" .. AUTH_HOST .. "/v1/accounts:signUp?key=" .. API_KEY, "POST", { returnSecureToken = true })
-	if res and res.idToken then STATE.idToken = res.idToken return true end
+	if res and res.idToken then
+		STATE.idToken = res.idToken
+		return true
+	end
 	return false
 end
 
 for _, old in ipairs(playerGui:GetChildren()) do
-	if old.Name == "2PAC_CHAT_UI" or string.sub(old.Name, 1, 11) == "2PAC_BUBBLE" then old:Destroy() end
+	if old.Name == "2PAC_CHAT_UI" or string.sub(old.Name, 1, 11) == "2PAC_BUBBLE" then
+		old:Destroy()
+	end
 end
 
 local gui = Instance.new("ScreenGui")
@@ -206,8 +216,15 @@ do
 	UI.dynamicIsland = dynamicIsland
 
 	local diLabel = Instance.new("TextLabel", dynamicIsland)
-	diLabel.Size, diLabel.Position, diLabel.BackgroundTransparency = UDim2.new(1, -16, 1, 0), UDim2.new(0, 8, 0, 0), 1
-	diLabel.Text, diLabel.TextColor3, diLabel.Font, diLabel.TextSize, diLabel.TextTruncate, diLabel.ZIndex = "👑 2pac V2.5 • جاهز", Color3.fromRGB(240, 244, 255), Enum.Font.GothamBold, IS_MOBILE and 9.5 or 10.5, Enum.TextTruncate.AtEnd, 41
+	diLabel.Size = UDim2.new(1, -16, 1, 0)
+	diLabel.Position = UDim2.new(0, 8, 0, 0)
+	diLabel.BackgroundTransparency = 1
+	diLabel.Text = "👑 2pac V2.5 • جاهز"
+	diLabel.TextColor3 = Color3.fromRGB(240, 244, 255)
+	diLabel.Font = Enum.Font.GothamBold
+	diLabel.TextSize = IS_MOBILE and 9.5 or 10.5
+	diLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	diLabel.ZIndex = 41
 
 	local diPulseId = 0
 	FN.triggerDynamicIsland = function(textStr, accentCol, durationSec)
@@ -215,18 +232,26 @@ do
 		local curId = diPulseId
 		diLabel.Text = textStr
 		diStroke.Color = accentCol or Color3.fromRGB(100, 210, 255)
-		TweenService:Create(dynamicIsland, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.new(0, IS_MOBILE and 255 or 300, 0, IS_MOBILE and 26 or 32) }):Play()
+		TweenService:Create(dynamicIsland, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Size = UDim2.new(0, IS_MOBILE and 255 or 300, 0, IS_MOBILE and 26 or 32)
+		}):Play()
 		task.delay(durationSec or 4.5, function()
 			if diPulseId == curId and dynamicIsland and dynamicIsland.Parent then
 				diLabel.Text = (STATE.activeMySongName ~= "" and ("🎵 " .. STATE.activeMySongName)) or ("👑 2pac V2.5 • Lv." .. tostring(STATE.level) .. " • 🪙" .. tostring(STATE.coins))
 				diStroke.Color = (STATE.activeMySongName ~= "" and Color3.fromRGB(0, 210, 180)) or Color3.fromRGB(100, 210, 255)
-				TweenService:Create(dynamicIsland, TweenInfo.new(0.22), { Size = UDim2.new(0, IS_MOBILE and 165 or 210, 0, IS_MOBILE and 22 or 26) }):Play()
+				TweenService:Create(dynamicIsland, TweenInfo.new(0.22), {
+					Size = UDim2.new(0, IS_MOBILE and 165 or 210, 0, IS_MOBILE and 22 or 26)
+				}):Play()
 			end
 		end)
 	end
 end
 
-FN.showNiceToast = function(msgText, col) FN.playNotifSound(0.95) FN.triggerDynamicIsland(msgText, col or Color3.fromRGB(255, 209, 102), 3.5) end
+FN.showNiceToast = function(msgText, col)
+	FN.playNotifSound(0.95)
+	FN.triggerDynamicIsland(msgText, col or Color3.fromRGB(255, 209, 102), 3.5)
+end
+
 FN.showCenterAnnouncement = function(senderLabel, roleType, msgText)
 	FN.playNotifSound(1.35)
 	local col = (roleType == "QUEEN" and Color3.fromRGB(255, 110, 180)) or Color3.fromRGB(255, 215, 0)
@@ -244,8 +269,15 @@ FN.makeDraggable = function(dragHandle, targetFrame, saveKeyPrefix)
 			input.Changed:Connect(function()
 				if input.UserInputState == Enum.UserInputState.End then
 					dragging = false
-					if saveKeyPrefix == "DOCK" then STATE.dockPosX, STATE.dockPosY = targetFrame.Position.X.Offset, targetFrame.Position.Y.Offset FN.saveLocalSettings()
-					elseif saveKeyPrefix == "CHAT" then STATE.chatPosX, STATE.chatPosY = targetFrame.Position.X.Offset, targetFrame.Position.Y.Offset FN.saveLocalSettings() end
+					if saveKeyPrefix == "DOCK" then
+						STATE.dockPosX = targetFrame.Position.X.Offset
+						STATE.dockPosY = targetFrame.Position.Y.Offset
+						FN.saveLocalSettings()
+					elseif saveKeyPrefix == "CHAT" then
+						STATE.chatPosX = targetFrame.Position.X.Offset
+						STATE.chatPosY = targetFrame.Position.Y.Offset
+						FN.saveLocalSettings()
+					end
 				end
 			end)
 		end
@@ -259,9 +291,15 @@ FN.makeDraggable = function(dragHandle, targetFrame, saveKeyPrefix)
 end
 
 do
-	local dockW, dockH, btnS = IS_MOBILE and 126 or 148, IS_MOBILE and 30 or 36, IS_MOBILE and 24 or 30
+	local dockW = IS_MOBILE and 126 or 148
+	local dockH = IS_MOBILE and 30 or 36
+	local btnS = IS_MOBILE and 24 or 30
 	local smartDock = Instance.new("Frame", gui)
-	smartDock.Size, smartDock.Position, smartDock.BackgroundColor3, smartDock.BackgroundTransparency, smartDock.ZIndex = UDim2.new(0, dockW, 0, dockH), UDim2.new(0, STATE.dockPosX, 0, STATE.dockPosY), Color3.fromRGB(15, 17, 25), 0.08, 16
+	smartDock.Size = UDim2.new(0, dockW, 0, dockH)
+	smartDock.Position = UDim2.new(0, STATE.dockPosX, 0, STATE.dockPosY)
+	smartDock.BackgroundColor3 = Color3.fromRGB(15, 17, 25)
+	smartDock.BackgroundTransparency = 0.08
+	smartDock.ZIndex = 16
 	Instance.new("UICorner", smartDock).CornerRadius = UDim.new(1, 0)
 	Instance.new("UIStroke", smartDock).Color = Color3.fromRGB(100, 210, 255)
 	FN.makeDraggable(smartDock, smartDock, "DOCK")
@@ -269,7 +307,14 @@ do
 
 	local function makeDockBtn(xPos, sz, bg, txt, col, tSz)
 		local b = Instance.new("TextButton", smartDock)
-		b.Size, b.Position, b.BackgroundColor3, b.Text, b.TextColor3, b.Font, b.TextSize, b.ZIndex = UDim2.new(0, sz, 0, sz), UDim2.new(0, xPos, 0.5, -sz / 2), bg, txt, col or Color3.new(1, 1, 1), Enum.Font.GothamBold, tSz, 17
+		b.Size = UDim2.new(0, sz, 0, sz)
+		b.Position = UDim2.new(0, xPos, 0.5, -sz / 2)
+		b.BackgroundColor3 = bg
+		b.Text = txt
+		b.TextColor3 = col or Color3.new(1, 1, 1)
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = tSz
+		b.ZIndex = 17
 		Instance.new("UICorner", b).CornerRadius = UDim.new(1, 0)
 		return b
 	end
@@ -279,10 +324,20 @@ do
 	Instance.new("UIStroke", UI.toggle).Color = Color3.fromRGB(100, 210, 255)
 
 	local badge2P = Instance.new("Frame", UI.toggle)
-	badge2P.Size, badge2P.Position, badge2P.BackgroundColor3, badge2P.Visible, badge2P.ZIndex = UDim2.new(0, 14, 0, 14), UDim2.new(1, -9, 0, -3), Color3.fromRGB(255, 50, 75), false, 20
+	badge2P.Size = UDim2.new(0, 14, 0, 14)
+	badge2P.Position = UDim2.new(1, -9, 0, -3)
+	badge2P.BackgroundColor3 = Color3.fromRGB(255, 50, 75)
+	badge2P.Visible = false
+	badge2P.ZIndex = 20
 	Instance.new("UICorner", badge2P).CornerRadius = UDim.new(1, 0)
 	local badge2PLbl = Instance.new("TextLabel", badge2P)
-	badge2PLbl.Size, badge2PLbl.BackgroundTransparency, badge2PLbl.Text, badge2PLbl.TextColor3, badge2PLbl.Font, badge2PLbl.TextSize, badge2PLbl.ZIndex = UDim2.new(1, 0, 1, 0), 1, "0", Color3.new(1, 1, 1), Enum.Font.GothamBold, 8.5, 21
+	badge2PLbl.Size = UDim2.new(1, 0, 1, 0)
+	badge2PLbl.BackgroundTransparency = 1
+	badge2PLbl.Text = "0"
+	badge2PLbl.TextColor3 = Color3.new(1, 1, 1)
+	badge2PLbl.Font = Enum.Font.GothamBold
+	badge2PLbl.TextSize = 8.5
+	badge2PLbl.ZIndex = 21
 
 	UI.aiDockBtn = makeDockBtn(IS_MOBILE and 62 or 72, btnS, Color3.fromRGB(22, 32, 46), "🤖", nil, IS_MOBILE and 12 or 14)
 	Instance.new("UIStroke", UI.aiDockBtn).Color = Color3.fromRGB(0, 230, 200)
@@ -291,26 +346,50 @@ do
 	Instance.new("UIStroke", UI.menuCircleBtn).Color = Color3.fromRGB(255, 209, 102)
 
 	local quickGridFrame = Instance.new("Frame", gui)
-	quickGridFrame.Position, quickGridFrame.Size, quickGridFrame.Visible, quickGridFrame.BackgroundColor3, quickGridFrame.ZIndex = UDim2.new(0, STATE.dockPosX, 0, STATE.dockPosY + dockH + 6), UDim2.new(0, 214, 0, 164), false, Color3.fromRGB(16, 18, 26), 35
+	quickGridFrame.Position = UDim2.new(0, STATE.dockPosX, 0, STATE.dockPosY + dockH + 6)
+	quickGridFrame.Size = UDim2.new(0, 214, 0, 164)
+	quickGridFrame.Visible = false
+	quickGridFrame.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
+	quickGridFrame.ZIndex = 35
 	Instance.new("UICorner", quickGridFrame).CornerRadius = UDim.new(0, 14)
 	Instance.new("UIStroke", quickGridFrame).Color = Color3.fromRGB(255, 209, 102)
 	UI.quickGridFrame = quickGridFrame
 
 	local qgPad = Instance.new("UIPadding", quickGridFrame)
-	qgPad.PaddingTop, qgPad.PaddingBottom, qgPad.PaddingLeft, qgPad.PaddingRight = UDim.new(0, 8), UDim.new(0, 8), UDim.new(0, 8), UDim.new(0, 8)
+	qgPad.PaddingTop = UDim.new(0, 8)
+	qgPad.PaddingBottom = UDim.new(0, 8)
+	qgPad.PaddingLeft = UDim.new(0, 8)
+	qgPad.PaddingRight = UDim.new(0, 8)
+
 	local qgLayout = Instance.new("UIGridLayout", quickGridFrame)
-	qgLayout.CellSize, qgLayout.CellPadding, qgLayout.HorizontalAlignment = UDim2.new(0, 44, 0, 44), UDim2.new(0, 6, 0, 6), Enum.HorizontalAlignment.Center
+	qgLayout.CellSize = UDim2.new(0, 44, 0, 44)
+	qgLayout.CellPadding = UDim2.new(0, 6, 0, 6)
+	qgLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 
 	local function makeGridCircle(iconTxt, subTxt, col)
 		local b = Instance.new("TextButton", quickGridFrame)
-		b.BackgroundColor3, b.Text, b.ZIndex = Color3.fromRGB(24, 27, 38), "", 36
+		b.BackgroundColor3 = Color3.fromRGB(24, 27, 38)
+		b.Text = ""
+		b.ZIndex = 36
 		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 11)
 		local s = Instance.new("UIStroke", b)
 		s.Color = col
 		local ic = Instance.new("TextLabel", b)
-		ic.Size, ic.Position, ic.BackgroundTransparency, ic.Text, ic.TextSize, ic.ZIndex = UDim2.new(1, 0, 0, 22), UDim2.new(0, 0, 0, 3), 1, iconTxt, 15, 37
+		ic.Size = UDim2.new(1, 0, 0, 22)
+		ic.Position = UDim2.new(0, 0, 0, 3)
+		ic.BackgroundTransparency = 1
+		ic.Text = iconTxt
+		ic.TextSize = 15
+		ic.ZIndex = 37
 		local lb = Instance.new("TextLabel", b)
-		lb.Size, lb.Position, lb.BackgroundTransparency, lb.Text, lb.TextColor3, lb.Font, lb.TextSize, lb.ZIndex = UDim2.new(1, 0, 0, 13), UDim2.new(0, 0, 0, 26), 1, subTxt, col, Enum.Font.GothamBold, 9, 37
+		lb.Size = UDim2.new(1, 0, 0, 13)
+		lb.Position = UDim2.new(0, 0, 0, 26)
+		lb.BackgroundTransparency = 1
+		lb.Text = subTxt
+		lb.TextColor3 = col
+		lb.Font = Enum.Font.GothamBold
+		lb.TextSize = 9
+		lb.ZIndex = 37
 		return b, s
 	end
 
@@ -328,19 +407,49 @@ do
 	UI.extAboutBtn = makeGridCircle("👑", "عنا", Color3.fromRGB(255, 215, 0))
 
 	local badgeDM = Instance.new("Frame", UI.extMsgsBtn)
-	badgeDM.Size, badgeDM.Position, badgeDM.BackgroundColor3, badgeDM.Visible, badgeDM.ZIndex = UDim2.new(0, 16, 0, 16), UDim2.new(1, -11, 0, -4), Color3.fromRGB(255, 45, 75), false, 39
+	badgeDM.Size = UDim2.new(0, 16, 0, 16)
+	badgeDM.Position = UDim2.new(1, -11, 0, -4)
+	badgeDM.BackgroundColor3 = Color3.fromRGB(255, 45, 75)
+	badgeDM.Visible = false
+	badgeDM.ZIndex = 39
 	Instance.new("UICorner", badgeDM).CornerRadius = UDim.new(1, 0)
 	local badgeDMLbl = Instance.new("TextLabel", badgeDM)
-	badgeDMLbl.Size, badgeDMLbl.BackgroundTransparency, badgeDMLbl.Text, badgeDMLbl.TextColor3, badgeDMLbl.Font, badgeDMLbl.TextSize, badgeDMLbl.ZIndex = UDim2.new(1, 0, 1, 0), 1, "0", Color3.new(1, 1, 1), Enum.Font.GothamBold, 9, 40
+	badgeDMLbl.Size = UDim2.new(1, 0, 1, 0)
+	badgeDMLbl.BackgroundTransparency = 1
+	badgeDMLbl.Text = "0"
+	badgeDMLbl.TextColor3 = Color3.new(1, 1, 1)
+	badgeDMLbl.Font = Enum.Font.GothamBold
+	badgeDMLbl.TextSize = 9
+	badgeDMLbl.ZIndex = 40
 
 	local dotLightning = Instance.new("Frame", UI.menuCircleBtn)
-	dotLightning.Size, dotLightning.Position, dotLightning.BackgroundColor3, dotLightning.Visible, dotLightning.ZIndex = UDim2.new(0, 9, 0, 9), UDim2.new(1, -6, 0, -1), Color3.fromRGB(255, 45, 75), false, 20
+	dotLightning.Size = UDim2.new(0, 9, 0, 9)
+	dotLightning.Position = UDim2.new(1, -6, 0, -1)
+	dotLightning.BackgroundColor3 = Color3.fromRGB(255, 45, 75)
+	dotLightning.Visible = false
+	dotLightning.ZIndex = 20
 	Instance.new("UICorner", dotLightning).CornerRadius = UDim.new(1, 0)
 
-	FN.addUnread2P = function() STATE.unreadTotal2P = STATE.unreadTotal2P + 1 badge2PLbl.Text = tostring(STATE.unreadTotal2P) badge2P.Visible = true end
-	FN.clearUnread2P = function() STATE.unreadTotal2P = 0 badge2P.Visible = false end
-	FN.addUnreadDM = function() STATE.unreadPrivateDM = STATE.unreadPrivateDM + 1 badgeDMLbl.Text = tostring(STATE.unreadPrivateDM) badgeDM.Visible = true dotLightning.Visible = true end
-	FN.clearUnreadDM = function() STATE.unreadPrivateDM = 0 badgeDM.Visible = false dotLightning.Visible = false end
+	FN.addUnread2P = function()
+		STATE.unreadTotal2P = STATE.unreadTotal2P + 1
+		badge2PLbl.Text = tostring(STATE.unreadTotal2P)
+		badge2P.Visible = true
+	end
+	FN.clearUnread2P = function()
+		STATE.unreadTotal2P = 0
+		badge2P.Visible = false
+	end
+	FN.addUnreadDM = function()
+		STATE.unreadPrivateDM = STATE.unreadPrivateDM + 1
+		badgeDMLbl.Text = tostring(STATE.unreadPrivateDM)
+		badgeDM.Visible = true
+		dotLightning.Visible = true
+	end
+	FN.clearUnreadDM = function()
+		STATE.unreadPrivateDM = 0
+		badgeDM.Visible = false
+		dotLightning.Visible = false
+	end
 
 	local circlesOpen = false
 	UI.menuCircleBtn.MouseButton1Click:Connect(function()
@@ -354,67 +463,127 @@ end
 do
 	local curTheme = THEMES[STATE.selectedThemeIndex] or THEMES[1]
 	local frame = Instance.new("Frame", gui)
-	frame.Size, frame.Position, frame.BackgroundColor3, frame.BackgroundTransparency, frame.BorderSizePixel = UDim2.new(0, IS_MOBILE and 300 or 355, 0, IS_MOBILE and 225 or 275), UDim2.new(0, STATE.chatPosX, 0, STATE.chatPosY), curTheme.bg, curTheme.trans or 0.14, 0
+	frame.Size = UDim2.new(0, IS_MOBILE and 300 or 355, 0, IS_MOBILE and 225 or 275)
+	frame.Position = UDim2.new(0, STATE.chatPosX, 0, STATE.chatPosY)
+	frame.BackgroundColor3 = curTheme.bg
+	frame.BackgroundTransparency = curTheme.trans or 0.14
+	frame.BorderSizePixel = 0
 	Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 14)
 	UI.frame = frame
 
 	local frameStroke = Instance.new("UIStroke", frame)
-	frameStroke.Color, frameStroke.Transparency, frameStroke.Thickness = curTheme.stroke, 0.25, 1.6
+	frameStroke.Color = curTheme.stroke
+	frameStroke.Transparency = 0.25
+	frameStroke.Thickness = 1.6
 	UI.frameStroke = frameStroke
 	frame.InputBegan:Connect(function() STATE.lastTouchTick = tick() end)
 
 	local header = Instance.new("Frame", frame)
-	header.Size, header.BackgroundColor3, header.BackgroundTransparency, header.BorderSizePixel = UDim2.new(1, 0, 0, 32), curTheme.head, 0.15, 0
+	header.Size = UDim2.new(1, 0, 0, 32)
+	header.BackgroundColor3 = curTheme.head
+	header.BackgroundTransparency = 0.15
+	header.BorderSizePixel = 0
 	Instance.new("UICorner", header).CornerRadius = UDim.new(0, 14)
 	UI.header = header
 	FN.makeDraggable(header, frame, "CHAT")
 
 	local title = Instance.new("TextLabel", header)
-	title.Size, title.Position, title.BackgroundTransparency, title.TextColor3, title.Font, title.TextSize, title.TextXAlignment = UDim2.new(0, 190, 0, 16), UDim2.new(0, 10, 0, 2), 1, Color3.fromRGB(255, 209, 102), Enum.Font.GothamBold, 11, Enum.TextXAlignment.Left
+	title.Size = UDim2.new(0, 190, 0, 16)
+	title.Position = UDim2.new(0, 10, 0, 2)
+	title.BackgroundTransparency = 1
 	title.Text = "● 2pac (1) • Lv." .. tostring(STATE.level) .. " • 🪙" .. tostring(STATE.coins)
+	title.TextColor3 = Color3.fromRGB(255, 209, 102)
+	title.Font = Enum.Font.GothamBold
+	title.TextSize = 11
+	title.TextXAlignment = Enum.TextXAlignment.Left
 	UI.title = title
-	FN.updateTopStatsLabel = function() title.Text = "● 2pac (" .. tostring(math.max(1, STATE.onlineCount or 1)) .. ") • Lv." .. tostring(STATE.level) .. " • 🪙" .. tostring(STATE.coins) end
+
+	FN.updateTopStatsLabel = function()
+		title.Text = "● 2pac (" .. tostring(math.max(1, STATE.onlineCount or 1)) .. ") • Lv." .. tostring(STATE.level) .. " • 🪙" .. tostring(STATE.coins)
+	end
 
 	local creditLbl = Instance.new("TextLabel", header)
-	creditLbl.Size, creditLbl.Position, creditLbl.BackgroundTransparency, creditLbl.Text, creditLbl.TextColor3, creditLbl.Font, creditLbl.TextSize, creditLbl.TextXAlignment = UDim2.new(0, 175, 0, 11), UDim2.new(0, 12, 0, 18), 1, "2pac chat V2.5 • by malk_55117", Color3.fromRGB(165, 175, 195), Enum.Font.GothamBold, 9, Enum.TextXAlignment.Left
+	creditLbl.Size = UDim2.new(0, 175, 0, 11)
+	creditLbl.Position = UDim2.new(0, 12, 0, 18)
+	creditLbl.BackgroundTransparency = 1
+	creditLbl.Text = "2pac chat V2.5 • by malk_55117"
+	creditLbl.TextColor3 = Color3.fromRGB(165, 175, 195)
+	creditLbl.Font = Enum.Font.GothamBold
+	creditLbl.TextSize = 9
+	creditLbl.TextXAlignment = Enum.TextXAlignment.Left
 
 	local roomBtn = Instance.new("TextButton", header)
-	roomBtn.Size, roomBtn.Position, roomBtn.BackgroundColor3, roomBtn.Text, roomBtn.TextColor3, roomBtn.Font, roomBtn.TextSize = UDim2.new(0, 82, 0, 20), UDim2.new(1, -90, 0.5, -10), Color3.fromRGB(35, 42, 56), "🌐 عام", Color3.fromRGB(100, 210, 255), Enum.Font.GothamBold, 10.5
+	roomBtn.Size = UDim2.new(0, 82, 0, 20)
+	roomBtn.Position = UDim2.new(1, -90, 0.5, -10)
+	roomBtn.BackgroundColor3 = Color3.fromRGB(35, 42, 56)
+	roomBtn.Text = "🌐 عام"
+	roomBtn.TextColor3 = Color3.fromRGB(100, 210, 255)
+	roomBtn.Font = Enum.Font.GothamBold
+	roomBtn.TextSize = 10.5
 	Instance.new("UICorner", roomBtn).CornerRadius = UDim.new(0, 6)
 	local roomStroke = Instance.new("UIStroke", roomBtn)
 	roomStroke.Color = Color3.fromRGB(100, 210, 255)
 	UI.roomBtn = roomBtn
-	FN.setRoomBadge = function(mode, labelText, col) STATE.activeChatMode = mode roomBtn.Text = labelText roomBtn.TextColor3 = col roomStroke.Color = col end
+
+	FN.setRoomBadge = function(mode, labelText, col)
+		STATE.activeChatMode = mode
+		roomBtn.Text = labelText
+		roomBtn.TextColor3 = col
+		roomStroke.Color = col
+	end
 
 	local function makeSubPage(vis)
 		local p = Instance.new("Frame", frame)
-		p.Size, p.Position, p.BackgroundTransparency, p.Visible = UDim2.new(1, 0, 1, -60), UDim2.new(0, 0, 0, 32), 1, vis
+		p.Size = UDim2.new(1, 0, 1, -60)
+		p.Position = UDim2.new(0, 0, 0, 32)
+		p.BackgroundTransparency = 1
+		p.Visible = vis
 		return p
 	end
-	local pageChat, pageClans, pageShop, pageQuests = makeSubPage(true), makeSubPage(false), makeSubPage(false), makeSubPage(false)
+	local pageChat = makeSubPage(true)
+	local pageClans = makeSubPage(false)
+	local pageShop = makeSubPage(false)
+	local pageQuests = makeSubPage(false)
 	UI.pageChat = pageChat
 
 	local bottomNav = Instance.new("Frame", frame)
-	bottomNav.Size, bottomNav.Position, bottomNav.BackgroundColor3, bottomNav.ZIndex = UDim2.new(1, -18, 0, 22), UDim2.new(0, 9, 1, -26), Color3.fromRGB(20, 23, 34), 12
+	bottomNav.Size = UDim2.new(1, -18, 0, 22)
+	bottomNav.Position = UDim2.new(0, 9, 1, -26)
+	bottomNav.BackgroundColor3 = Color3.fromRGB(20, 23, 34)
+	bottomNav.ZIndex = 12
 	Instance.new("UICorner", bottomNav).CornerRadius = UDim.new(0, 7)
+
 	local navLayout = Instance.new("UIListLayout", bottomNav)
-	navLayout.FillDirection, navLayout.Padding, navLayout.HorizontalAlignment, navLayout.VerticalAlignment = Enum.FillDirection.Horizontal, UDim.new(0, 4), Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center
+	navLayout.FillDirection = Enum.FillDirection.Horizontal
+	navLayout.Padding = UDim.new(0, 4)
+	navLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	navLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 
 	local function makeNavTab(txt, isAct)
 		local b = Instance.new("TextButton", bottomNav)
 		b.Size = UDim2.new(0.238, 0, 0, 18)
 		b.BackgroundColor3 = isAct and Color3.fromRGB(255, 209, 102) or Color3.fromRGB(30, 34, 48)
-		b.Text, b.TextColor3, b.Font, b.TextSize, b.ZIndex = txt, isAct and Color3.fromRGB(18, 20, 28) or Color3.fromRGB(210, 215, 230), Enum.Font.GothamBold, 9.5, 13
+		b.Text = txt
+		b.TextColor3 = isAct and Color3.fromRGB(18, 20, 28) or Color3.fromRGB(210, 215, 230)
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 9.5
+		b.ZIndex = 13
 		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 5)
 		return b
 	end
-	local navChatBtn, navClanBtn, navShopBtn, navQuestBtn = makeNavTab("💬 الشات", true), makeNavTab("🛡️ الكلان", false), makeNavTab("🛒 المتجر", false), makeNavTab("🎁 المهام", false)
+	local navChatBtn = makeNavTab("💬 الشات", true)
+	local navClanBtn = makeNavTab("🛡️ الكلان", false)
+	local navShopBtn = makeNavTab("🛒 المتجر", false)
+	local navQuestBtn = makeNavTab("🎁 المهام", false)
 	UI.navChatBtn = navChatBtn
 
 	FN.switchMainPage = function(targetPage, activeBtn)
 		FN.playClickSound()
 		STATE.lastTouchTick = tick()
-		pageChat.Visible, pageClans.Visible, pageShop.Visible, pageQuests.Visible = (targetPage == pageChat), (targetPage == pageClans), (targetPage == pageShop), (targetPage == pageQuests)
+		pageChat.Visible = (targetPage == pageChat)
+		pageClans.Visible = (targetPage == pageClans)
+		pageShop.Visible = (targetPage == pageShop)
+		pageQuests.Visible = (targetPage == pageQuests)
 		for _, btn in ipairs({ navChatBtn, navClanBtn, navShopBtn, navQuestBtn }) do
 			local act = (btn == activeBtn)
 			btn.BackgroundColor3 = act and Color3.fromRGB(255, 209, 102) or Color3.fromRGB(30, 34, 48)
@@ -426,51 +595,102 @@ do
 	navShopBtn.MouseButton1Click:Connect(function() FN.switchMainPage(pageShop, navShopBtn) end)
 	navQuestBtn.MouseButton1Click:Connect(function() FN.switchMainPage(pageQuests, navQuestBtn) end)
 
-	-- نظام الكلانات مع طلبات القبول والرفض لقائد الكلان
+	-- الكلانات مع طلبات القبول والرفض لقائد الكلان
 	local myClanLbl = Instance.new("TextLabel", pageClans)
-	myClanLbl.Size, myClanLbl.Position, myClanLbl.BackgroundColor3, myClanLbl.TextColor3, myClanLbl.Font, myClanLbl.TextSize = UDim2.new(1, -18, 0, 20), UDim2.new(0, 9, 0, 3), Color3.fromRGB(24, 28, 40), Color3.fromRGB(100, 210, 255), Enum.Font.GothamBold, 10
+	myClanLbl.Size = UDim2.new(1, -18, 0, 20)
+	myClanLbl.Position = UDim2.new(0, 9, 0, 3)
+	myClanLbl.BackgroundColor3 = Color3.fromRGB(24, 28, 40)
+	myClanLbl.TextColor3 = Color3.fromRGB(100, 210, 255)
+	myClanLbl.Font = Enum.Font.GothamBold
+	myClanLbl.TextSize = 10
 	Instance.new("UICorner", myClanLbl).CornerRadius = UDim.new(0, 6)
 
 	local tagBox = Instance.new("TextBox", pageClans)
-	tagBox.Size, tagBox.Position, tagBox.BackgroundColor3, tagBox.TextColor3, tagBox.PlaceholderText, tagBox.Text, tagBox.Font, tagBox.TextSize = UDim2.new(0.26, 0, 0, 22), UDim2.new(0, 9, 0, 27), Color3.fromRGB(28, 32, 44), Color3.new(1, 1, 1), "شعار (4)", "", Enum.Font.GothamBold, 10
+	tagBox.Size = UDim2.new(0.26, 0, 0, 22)
+	tagBox.Position = UDim2.new(0, 9, 0, 27)
+	tagBox.BackgroundColor3 = Color3.fromRGB(28, 32, 44)
+	tagBox.TextColor3 = Color3.new(1, 1, 1)
+	tagBox.PlaceholderText = "شعار (4)"
+	tagBox.Text = ""
+	tagBox.Font = Enum.Font.GothamBold
+	tagBox.TextSize = 10
 	Instance.new("UICorner", tagBox).CornerRadius = UDim.new(0, 6)
 
 	local nameBox = Instance.new("TextBox", pageClans)
-	nameBox.Size, nameBox.Position, nameBox.BackgroundColor3, nameBox.TextColor3, nameBox.PlaceholderText, nameBox.Text, nameBox.Font, nameBox.TextSize = UDim2.new(0.44, 0, 0, 22), UDim2.new(0.28, 6, 0, 27), Color3.fromRGB(28, 32, 44), Color3.new(1, 1, 1), "اسم الكلان...", "", Enum.Font.Gotham, 10
+	nameBox.Size = UDim2.new(0.44, 0, 0, 22)
+	nameBox.Position = UDim2.new(0.28, 6, 0, 27)
+	nameBox.BackgroundColor3 = Color3.fromRGB(28, 32, 44)
+	nameBox.TextColor3 = Color3.new(1, 1, 1)
+	nameBox.PlaceholderText = "اسم الكلان..."
+	nameBox.Text = ""
+	nameBox.Font = Enum.Font.Gotham
+	nameBox.TextSize = 10
 	Instance.new("UICorner", nameBox).CornerRadius = UDim.new(0, 6)
 
 	local createClanBtn = Instance.new("TextButton", pageClans)
-	createClanBtn.Size, createClanBtn.Position, createClanBtn.BackgroundColor3, createClanBtn.Text, createClanBtn.TextColor3, createClanBtn.Font, createClanBtn.TextSize = UDim2.new(0.24, -8, 0, 22), UDim2.new(0.75, 2, 0, 27), Color3.fromRGB(6, 214, 160), "صنع (100🪙)", Color3.fromRGB(15, 17, 24), Enum.Font.GothamBold, 9.5
+	createClanBtn.Size = UDim2.new(0.24, -8, 0, 22)
+	createClanBtn.Position = UDim2.new(0.75, 2, 0, 27)
+	createClanBtn.BackgroundColor3 = Color3.fromRGB(6, 214, 160)
+	createClanBtn.Text = "صنع (100🪙)"
+	createClanBtn.TextColor3 = Color3.fromRGB(15, 17, 24)
+	createClanBtn.Font = Enum.Font.GothamBold
+	createClanBtn.TextSize = 9.5
 	Instance.new("UICorner", createClanBtn).CornerRadius = UDim.new(0, 6)
 
 	local clansScroll = Instance.new("ScrollingFrame", pageClans)
-	clansScroll.Position, clansScroll.Size, clansScroll.BackgroundTransparency, clansScroll.BorderSizePixel, clansScroll.ScrollBarThickness, clansScroll.CanvasSize = UDim2.new(0, 9, 0, 53), UDim2.new(1, -18, 1, -56), 1, 0, 3, UDim2.new(0, 0, 0, 0)
+	clansScroll.Position = UDim2.new(0, 9, 0, 53)
+	clansScroll.Size = UDim2.new(1, -18, 1, -56)
+	clansScroll.BackgroundTransparency = 1
+	clansScroll.BorderSizePixel = 0
+	clansScroll.ScrollBarThickness = 3
+	clansScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 	local clLayout = Instance.new("UIListLayout", clansScroll)
 	clLayout.Padding = UDim.new(0, 4)
-	clLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() clansScroll.CanvasSize = UDim2.new(0, 0, 0, clLayout.AbsoluteContentSize.Y + 6) end)
+	clLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		clansScroll.CanvasSize = UDim2.new(0, 0, 0, clLayout.AbsoluteContentSize.Y + 6)
+	end)
 
-	STATE.pendingClanRequests = {}
 	local function addClanRowUI(tagStr, nameStr, ownerStr, ownerUid)
 		local row = Instance.new("Frame", clansScroll)
-		row.Size, row.BackgroundColor3 = UDim2.new(1, -4, 0, 25), Color3.fromRGB(24, 27, 38)
+		row.Size = UDim2.new(1, -4, 0, 25)
+		row.BackgroundColor3 = Color3.fromRGB(24, 27, 38)
 		Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
+
 		local lbl = Instance.new("TextLabel", row)
-		lbl.Size, lbl.Position, lbl.BackgroundTransparency, lbl.Text, lbl.TextColor3, lbl.Font, lbl.TextSize, lbl.TextXAlignment, lbl.TextTruncate = UDim2.new(1, -76, 1, 0), UDim2.new(0, 8, 0, 0), 1, "🛡️ [" .. tagStr .. "] " .. nameStr .. " • 👑" .. tostring(ownerStr or "2pac"), Color3.new(1, 1, 1), Enum.Font.GothamBold, 10, Enum.TextXAlignment.Left, Enum.TextTruncate.AtEnd
+		lbl.Size = UDim2.new(1, -76, 1, 0)
+		lbl.Position = UDim2.new(0, 8, 0, 0)
+		lbl.BackgroundTransparency = 1
+		lbl.Text = "🛡️ [" .. tagStr .. "] " .. nameStr .. " • 👑" .. tostring(ownerStr or "2pac")
+		lbl.TextColor3 = Color3.new(1, 1, 1)
+		lbl.Font = Enum.Font.GothamBold
+		lbl.TextSize = 10
+		lbl.TextXAlignment = Enum.TextXAlignment.Left
+		lbl.TextTruncate = Enum.TextTruncate.AtEnd
+
 		local jBtn = Instance.new("TextButton", row)
-		jBtn.Size, jBtn.Position = UDim2.new(0, 62, 0, 19), UDim2.new(1, -66, 0.5, -9.5)
+		jBtn.Size = UDim2.new(0, 62, 0, 19)
+		jBtn.Position = UDim2.new(1, -66, 0.5, -9.5)
 		local isMember = (STATE.clanTag == tagStr)
 		jBtn.BackgroundColor3 = isMember and Color3.fromRGB(60, 65, 80) or Color3.fromRGB(0, 180, 216)
-		jBtn.Text, jBtn.TextColor3, jBtn.Font, jBtn.TextSize = isMember and "عضو ✅" or "طلب دخول", Color3.new(1, 1, 1), Enum.Font.GothamBold, 9
+		jBtn.Text = isMember and "عضو ✅" or "طلب دخول"
+		jBtn.TextColor3 = Color3.new(1, 1, 1)
+		jBtn.Font = Enum.Font.GothamBold
+		jBtn.TextSize = 9
 		Instance.new("UICorner", jBtn).CornerRadius = UDim.new(0, 5)
+
 		jBtn.MouseButton1Click:Connect(function()
 			FN.playClickSound()
 			if STATE.clanTag == tagStr then return end
 			if not ownerUid or ownerUid == "" or ownerUid == tostring(player.UserId) then
-				STATE.clanTag, STATE.clanName, STATE.isClanOwner = tagStr, nameStr, false
-				FN.saveLocalSettings() FN.renderClanPage()
+				STATE.clanTag = tagStr
+				STATE.clanName = nameStr
+				STATE.isClanOwner = false
+				FN.saveLocalSettings()
+				FN.renderClanPage()
 				FN.showNiceToast("🛡️ انضممت إلى كلان [" .. tagStr .. "]!", Color3.fromRGB(6, 214, 160))
 			else
-				jBtn.Text, jBtn.BackgroundColor3 = "قيد الطلب..", Color3.fromRGB(210, 150, 40)
+				jBtn.Text = "قيد الطلب.."
+				jBtn.BackgroundColor3 = Color3.fromRGB(210, 150, 40)
 				FN.showNiceToast("📩 تم إرسال طلب انضمام لقائد كلان [" .. tagStr .. "]", Color3.fromRGB(255, 209, 102))
 				if FN.pushToFirebase then
 					FN.pushToFirebase(player.DisplayName, ownerUid, "#ffd166", "CLAN_REQ", tagStr .. "|" .. nameStr, "", true)
@@ -481,45 +701,80 @@ do
 
 	FN.renderClanPage = function()
 		myClanLbl.Text = (STATE.clanTag ~= "") and ("كلانك: [" .. STATE.clanTag .. "] " .. STATE.clanName .. (STATE.isClanOwner and " (القائد 👑)" or "")) or "أنت غير منضم لأي كلان حالياً"
-		for _, c in ipairs(clansScroll:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+		for _, c in ipairs(clansScroll:GetChildren()) do
+			if c:IsA("Frame") then c:Destroy() end
+		end
 
-		-- عرض طلبات الانضمام الواردة لقائد الكلان مع أزرار القبول والرفض
 		for reqUid, reqInfo in pairs(STATE.pendingClanRequests) do
 			local rRow = Instance.new("Frame", clansScroll)
-			rRow.Size, rRow.BackgroundColor3 = UDim2.new(1, -4, 0, 28), Color3.fromRGB(45, 34, 18)
+			rRow.Size = UDim2.new(1, -4, 0, 28)
+			rRow.BackgroundColor3 = Color3.fromRGB(45, 34, 18)
 			Instance.new("UICorner", rRow).CornerRadius = UDim.new(0, 6)
 			Instance.new("UIStroke", rRow).Color = Color3.fromRGB(255, 209, 102)
 
 			local rLbl = Instance.new("TextLabel", rRow)
-			rLbl.Size, rLbl.Position, rLbl.BackgroundTransparency, rLbl.Text, rLbl.TextColor3, rLbl.Font, rLbl.TextSize, rLbl.TextXAlignment = UDim2.new(1, -92, 1, 0), UDim2.new(0, 6, 0, 0), 1, "📩 طلب من: " .. tostring(reqInfo.name), Color3.fromRGB(255, 230, 140), Enum.Font.GothamBold, 9.5, Enum.TextXAlignment.Left
+			rLbl.Size = UDim2.new(1, -92, 1, 0)
+			rLbl.Position = UDim2.new(0, 6, 0, 0)
+			rLbl.BackgroundTransparency = 1
+			rLbl.Text = "📩 طلب من: " .. tostring(reqInfo.name)
+			rLbl.TextColor3 = Color3.fromRGB(255, 230, 140)
+			rLbl.Font = Enum.Font.GothamBold
+			rLbl.TextSize = 9.5
+			rLbl.TextXAlignment = Enum.TextXAlignment.Left
 
 			local accBtn = Instance.new("TextButton", rRow)
-			accBtn.Size, accBtn.Position, accBtn.BackgroundColor3, accBtn.Text, accBtn.TextColor3, accBtn.Font, accBtn.TextSize = UDim2.new(0, 40, 0, 20), UDim2.new(1, -86, 0.5, -10), Color3.fromRGB(6, 214, 160), "قبول", Color3.fromRGB(15, 17, 24), Enum.Font.GothamBold, 9.5
+			accBtn.Size = UDim2.new(0, 40, 0, 20)
+			accBtn.Position = UDim2.new(1, -86, 0.5, -10)
+			accBtn.BackgroundColor3 = Color3.fromRGB(6, 214, 160)
+			accBtn.Text = "قبول"
+			accBtn.TextColor3 = Color3.fromRGB(15, 17, 24)
+			accBtn.Font = Enum.Font.GothamBold
+			accBtn.TextSize = 9.5
 			Instance.new("UICorner", accBtn).CornerRadius = UDim.new(0, 5)
 			accBtn.MouseButton1Click:Connect(function()
 				FN.playClickSound()
 				STATE.pendingClanRequests[reqUid] = nil
-				if FN.pushToFirebase then FN.pushToFirebase(STATE.clanName, reqUid, "#06d6a0", "CLAN_ACC", STATE.clanTag, "", true) end
+				if FN.pushToFirebase then
+					FN.pushToFirebase(STATE.clanName, reqUid, "#06d6a0", "CLAN_ACC", STATE.clanTag, "", true)
+				end
 				FN.showNiceToast("✅ قبلت " .. tostring(reqInfo.name) .. " في كلانك!", Color3.fromRGB(6, 214, 160))
 				FN.renderClanPage()
 			end)
 
 			local rejBtn = Instance.new("TextButton", rRow)
-			rejBtn.Size, rejBtn.Position, rejBtn.BackgroundColor3, rejBtn.Text, rejBtn.TextColor3, rejBtn.Font, rejBtn.TextSize = UDim2.new(0, 40, 0, 20), UDim2.new(1, -42, 0.5, -10), Color3.fromRGB(255, 90, 100), "رفض", Color3.new(1, 1, 1), Enum.Font.GothamBold, 9.5
+			rejBtn.Size = UDim2.new(0, 40, 0, 20)
+			rejBtn.Position = UDim2.new(1, -42, 0.5, -10)
+			rejBtn.BackgroundColor3 = Color3.fromRGB(255, 90, 100)
+			rejBtn.Text = "رفض"
+			rejBtn.TextColor3 = Color3.new(1, 1, 1)
+			rejBtn.Font = Enum.Font.GothamBold
+			rejBtn.TextSize = 9.5
 			Instance.new("UICorner", rejBtn).CornerRadius = UDim.new(0, 5)
 			rejBtn.MouseButton1Click:Connect(function()
 				FN.playClickSound()
 				STATE.pendingClanRequests[reqUid] = nil
-				if FN.pushToFirebase(STATE.clanName, reqUid, "#ff6b6b", "CLAN_REJ", STATE.clanTag, "", true) end
+				if FN.pushToFirebase then
+					FN.pushToFirebase(STATE.clanName, reqUid, "#ff6b6b", "CLAN_REJ", STATE.clanTag, "", true)
+				end
 				FN.showNiceToast("❌ رفضت طلب " .. tostring(reqInfo.name), Color3.fromRGB(255, 107, 107))
 				FN.renderClanPage()
 			end)
 		end
 
 		local seen = {}
-		if STATE.clanTag ~= "" then seen[STATE.clanTag] = true addClanRowUI(STATE.clanTag, STATE.clanName, player.DisplayName, tostring(player.UserId)) end
-		for _, cl in ipairs({ { tag = "IRAQ", name = "أسود الرافدين 🇮🇶", owner = "malk_55117" }, { tag = "KING", name = "ملوك 2pac 👑", owner = "hussen_1435hh" }, { tag = "KURD", name = "كوردستان ❤️☀️💚", owner = "IV_SEE" } }) do
-			if not seen[cl.tag] then seen[cl.tag] = true addClanRowUI(cl.tag, cl.name, cl.owner, "") end
+		if STATE.clanTag ~= "" then
+			seen[STATE.clanTag] = true
+			addClanRowUI(STATE.clanTag, STATE.clanName, player.DisplayName, tostring(player.UserId))
+		end
+		for _, cl in ipairs({
+			{ tag = "IRAQ", name = "أسود الرافدين 🇮🇶", owner = "malk_55117" },
+			{ tag = "KING", name = "ملوك 2pac 👑", owner = "hussen_1435hh" },
+			{ tag = "KURD", name = "كوردستان ❤️☀️💚", owner = "IV_SEE" }
+		}) do
+			if not seen[cl.tag] then
+				seen[cl.tag] = true
+				addClanRowUI(cl.tag, cl.name, cl.owner, "")
+			end
 		end
 		if STATE.idToken and FN.fastGetJson then
 			task.spawn(function()
@@ -538,14 +793,30 @@ do
 
 	createClanBtn.MouseButton1Click:Connect(function()
 		FN.playClickSound()
-		local t, n = string.upper(tostring(tagBox.Text or ""):gsub("%s", "")), tostring(nameBox.Text or "")
-		if #t < 2 or #t > 4 or n:gsub("%s", "") == "" then FN.showNiceToast("⚠️ اكتب شعار 2-4 أحرف واسم الكلان", Color3.fromRGB(255, 107, 107)) return end
-		if STATE.coins < 100 and not isStaffRole(getRole(player.Name)) then FN.showNiceToast("⚠️ تحتاج 100 عملة 🪙 لصنع كلان!", Color3.fromRGB(255, 209, 102)) return end
-		if not isStaffRole(getRole(player.Name)) then STATE.coins = STATE.coins - 100 end
-		STATE.clanTag, STATE.clanName, STATE.isClanOwner = t, n, true
-		FN.saveLocalSettings() FN.updateTopStatsLabel()
+		local t = string.upper(tostring(tagBox.Text or ""):gsub("%s", ""))
+		local n = tostring(nameBox.Text or "")
+		if #t < 2 or #t > 4 or n:gsub("%s", "") == "" then
+			FN.showNiceToast("⚠️ اكتب شعار 2-4 أحرف واسم الكلان", Color3.fromRGB(255, 107, 107))
+			return
+		end
+		if STATE.coins < 100 and not isStaffRole(getRole(player.Name)) then
+			FN.showNiceToast("⚠️ تحتاج 100 عملة 🪙 لصنع كلان!", Color3.fromRGB(255, 209, 102))
+			return
+		end
+		if not isStaffRole(getRole(player.Name)) then
+			STATE.coins = STATE.coins - 100
+		end
+		STATE.clanTag = t
+		STATE.clanName = n
+		STATE.isClanOwner = true
+		FN.saveLocalSettings()
+		FN.updateTopStatsLabel()
 		if STATE.idToken then
-			task.spawn(function() FN.sendRequest(DB_URL .. "/clans/" .. t .. ".json?auth=" .. STATE.idToken, "PUT", { tag = t, name = n, owner = player.DisplayName, ownerId = tostring(player.UserId) }) end)
+			task.spawn(function()
+				FN.sendRequest(DB_URL .. "/clans/" .. t .. ".json?auth=" .. STATE.idToken, "PUT", {
+					tag = t, name = n, owner = player.DisplayName, ownerId = tostring(player.UserId)
+				})
+			end)
 		end
 		FN.renderClanPage()
 		FN.showNiceToast("🎉 تم صنع ونشر كلان [" .. t .. "] للجميع!", Color3.fromRGB(6, 214, 160))
@@ -554,45 +825,96 @@ do
 
 	-- المتجر والمهام
 	local shopScroll = Instance.new("ScrollingFrame", pageShop)
-	shopScroll.Position, shopScroll.Size, shopScroll.BackgroundTransparency, shopScroll.BorderSizePixel, shopScroll.ScrollBarThickness = UDim2.new(0, 9, 0, 4), UDim2.new(1, -18, 1, -8), 1, 0, 3
+	shopScroll.Position = UDim2.new(0, 9, 0, 4)
+	shopScroll.Size = UDim2.new(1, -18, 1, -8)
+	shopScroll.BackgroundTransparency = 1
+	shopScroll.BorderSizePixel = 0
+	shopScroll.ScrollBarThickness = 3
 	Instance.new("UIListLayout", shopScroll).Padding = UDim.new(0, 4)
+
 	for _, it in ipairs({
 		{ id = "TITLE_LEGEND", name = "👑 لقب: أسطورة الشات", price = 80, kind = "TITLE", val = "أسطورة الشات" },
 		{ id = "TITLE_BOSS", name = "🔥 لقب: زعيم السيرفر", price = 120, kind = "TITLE", val = "زعيم السيرفر" },
 		{ id = "XP_BOOST", name = "⚡ حزمة +150 نقطة خبرة XP", price = 60, kind = "XP", val = 150 }
 	}) do
 		local row = Instance.new("Frame", shopScroll)
-		row.Size, row.BackgroundColor3 = UDim2.new(1, -4, 0, 28), Color3.fromRGB(24, 27, 38)
+		row.Size = UDim2.new(1, -4, 0, 28)
+		row.BackgroundColor3 = Color3.fromRGB(24, 27, 38)
 		Instance.new("UICorner", row).CornerRadius = UDim.new(0, 7)
+
 		local lbl = Instance.new("TextLabel", row)
-		lbl.Size, lbl.Position, lbl.BackgroundTransparency, lbl.Text, lbl.TextColor3, lbl.Font, lbl.TextSize, lbl.TextXAlignment = UDim2.new(1, -76, 1, 0), UDim2.new(0, 8, 0, 0), 1, it.name, Color3.new(1, 1, 1), Enum.Font.GothamBold, 10.5, Enum.TextXAlignment.Left
+		lbl.Size = UDim2.new(1, -76, 1, 0)
+		lbl.Position = UDim2.new(0, 8, 0, 0)
+		lbl.BackgroundTransparency = 1
+		lbl.Text = it.name
+		lbl.TextColor3 = Color3.new(1, 1, 1)
+		lbl.Font = Enum.Font.GothamBold
+		lbl.TextSize = 10.5
+		lbl.TextXAlignment = Enum.TextXAlignment.Left
+
 		local buyBtn = Instance.new("TextButton", row)
-		buyBtn.Size, buyBtn.Position, buyBtn.BackgroundColor3 = UDim2.new(0, 64, 0, 20), UDim2.new(1, -70, 0.5, -10), STATE.unlockedItems[it.id] and Color3.fromRGB(6, 214, 160) or Color3.fromRGB(255, 209, 102)
-		buyBtn.Text, buyBtn.TextColor3, buyBtn.Font, buyBtn.TextSize = STATE.unlockedItems[it.id] and "مُفعّل ✅" or (tostring(it.price) .. " 🪙"), Color3.fromRGB(15, 17, 24), Enum.Font.GothamBold, 10
+		buyBtn.Size = UDim2.new(0, 64, 0, 20)
+		buyBtn.Position = UDim2.new(1, -70, 0.5, -10)
+		buyBtn.BackgroundColor3 = STATE.unlockedItems[it.id] and Color3.fromRGB(6, 214, 160) or Color3.fromRGB(255, 209, 102)
+		buyBtn.Text = STATE.unlockedItems[it.id] and "مُفعّل ✅" or (tostring(it.price) .. " 🪙")
+		buyBtn.TextColor3 = Color3.fromRGB(15, 17, 24)
+		buyBtn.Font = Enum.Font.GothamBold
+		buyBtn.TextSize = 10
 		Instance.new("UICorner", buyBtn).CornerRadius = UDim.new(0, 6)
+
 		buyBtn.MouseButton1Click:Connect(function()
 			FN.playClickSound()
 			if not STATE.unlockedItems[it.id] then
-				if STATE.coins < it.price and not isStaffRole(getRole(player.Name)) then FN.showNiceToast("⚠️ رصيدك غير كافٍ!", Color3.fromRGB(255, 107, 107)) return end
-				if not isStaffRole(getRole(player.Name)) then STATE.coins = STATE.coins - it.price end
-				if it.kind ~= "XP" then STATE.unlockedItems[it.id] = true end
+				if STATE.coins < it.price and not isStaffRole(getRole(player.Name)) then
+					FN.showNiceToast("⚠️ رصيدك غير كافٍ!", Color3.fromRGB(255, 107, 107))
+					return
+				end
+				if not isStaffRole(getRole(player.Name)) then
+					STATE.coins = STATE.coins - it.price
+				end
+				if it.kind ~= "XP" then
+					STATE.unlockedItems[it.id] = true
+				end
 			end
-			if it.kind == "TITLE" then customChatTags[string.lower(player.Name)] = it.val FN.showNiceToast("👑 تم تفعيل: " .. it.val, Color3.fromRGB(6, 214, 160))
-			elseif it.kind == "XP" then STATE.xp = STATE.xp + it.val FN.showNiceToast("⚡ حصلت على +150 XP!", Color3.fromRGB(6, 214, 160)) end
-			if it.kind ~= "XP" then buyBtn.Text, buyBtn.BackgroundColor3 = "مُفعّل ✅", Color3.fromRGB(6, 214, 160) end
-			FN.saveLocalSettings() FN.updateTopStatsLabel()
+			if it.kind == "TITLE" then
+				customChatTags[string.lower(player.Name)] = it.val
+				FN.showNiceToast("👑 تم تفعيل: " .. it.val, Color3.fromRGB(6, 214, 160))
+			elseif it.kind == "XP" then
+				STATE.xp = STATE.xp + it.val
+				FN.showNiceToast("⚡ حصلت على +150 XP!", Color3.fromRGB(6, 214, 160))
+			end
+			if it.kind ~= "XP" then
+				buyBtn.Text = "مُفعّل ✅"
+				buyBtn.BackgroundColor3 = Color3.fromRGB(6, 214, 160)
+			end
+			FN.saveLocalSettings()
+			FN.updateTopStatsLabel()
 		end)
 	end
 
 	local function makeQuestLbl(y)
 		local l = Instance.new("TextLabel", pageQuests)
-		l.Size, l.Position, l.BackgroundColor3, l.TextColor3, l.Font, l.TextSize = UDim2.new(1, -18, 0, 22), UDim2.new(0, 9, 0, y), Color3.fromRGB(24, 27, 38), Color3.new(1, 1, 1), Enum.Font.GothamBold, 10
+		l.Size = UDim2.new(1, -18, 0, 22)
+		l.Position = UDim2.new(0, 9, 0, y)
+		l.BackgroundColor3 = Color3.fromRGB(24, 27, 38)
+		l.TextColor3 = Color3.new(1, 1, 1)
+		l.Font = Enum.Font.GothamBold
+		l.TextSize = 10
 		Instance.new("UICorner", l).CornerRadius = UDim.new(0, 6)
 		return l
 	end
-	local q1Lbl, q2Lbl, q3Lbl = makeQuestLbl(6), makeQuestLbl(32), makeQuestLbl(58)
+	local q1Lbl = makeQuestLbl(6)
+	local q2Lbl = makeQuestLbl(32)
+	local q3Lbl = makeQuestLbl(58)
+
 	local boxBtn = Instance.new("TextButton", pageQuests)
-	boxBtn.Size, boxBtn.Position, boxBtn.BackgroundColor3, boxBtn.Text, boxBtn.TextColor3, boxBtn.Font, boxBtn.TextSize = UDim2.new(1, -18, 0, 28), UDim2.new(0, 9, 0, 86), Color3.fromRGB(255, 209, 102), "🎁 صندوق الحظ اليومي", Color3.fromRGB(18, 20, 28), Enum.Font.GothamBold, 10.5
+	boxBtn.Size = UDim2.new(1, -18, 0, 28)
+	boxBtn.Position = UDim2.new(0, 9, 0, 86)
+	boxBtn.BackgroundColor3 = Color3.fromRGB(255, 209, 102)
+	boxBtn.Text = "🎁 صندوق الحظ اليومي"
+	boxBtn.TextColor3 = Color3.fromRGB(18, 20, 28)
+	boxBtn.Font = Enum.Font.GothamBold
+	boxBtn.TextSize = 10.5
 	Instance.new("UICorner", boxBtn).CornerRadius = UDim.new(0, 7)
 
 	FN.refreshQuestsUI = function()
@@ -600,14 +922,28 @@ do
 		q1Lbl.Text = (m >= 5 and "✅ " or "⏳ ") .. "1. أرسل 5 رسائل (" .. tostring(m) .. "/5)"
 		q2Lbl.Text = (STATE.dailyAuraUsed and "✅ " or "⏳ ") .. "2. جرب أي هالة (" .. (STATE.dailyAuraUsed and "1/1" or "0/1") .. ")"
 		q3Lbl.Text = (STATE.dailyGamePlayed and "✅ " or "⏳ ") .. "3. العب /dice أو /rps (" .. (STATE.dailyGamePlayed and "1/1" or "0/1") .. ")"
-		if STATE.dailyBoxClaimed then boxBtn.Text, boxBtn.BackgroundColor3, boxBtn.TextColor3 = "🎉 تم استلام الجائزة!", Color3.fromRGB(60, 65, 80), Color3.new(1, 1, 1)
-		elseif m >= 5 and STATE.dailyAuraUsed and STATE.dailyGamePlayed then boxBtn.Text, boxBtn.BackgroundColor3 = "🎁 افتح صندوق الحظ (+120 🪙)", Color3.fromRGB(6, 214, 160) end
+		if STATE.dailyBoxClaimed then
+			boxBtn.Text = "🎉 تم استلام الجائزة!"
+			boxBtn.BackgroundColor3 = Color3.fromRGB(60, 65, 80)
+			boxBtn.TextColor3 = Color3.new(1, 1, 1)
+		elseif m >= 5 and STATE.dailyAuraUsed and STATE.dailyGamePlayed then
+			boxBtn.Text = "🎁 افتح صندوق الحظ (+120 🪙)"
+			boxBtn.BackgroundColor3 = Color3.fromRGB(6, 214, 160)
+		end
 	end
+
 	boxBtn.MouseButton1Click:Connect(function()
 		FN.playClickSound()
-		if STATE.dailyBoxClaimed or STATE.dailyMsgsSent < 5 or not STATE.dailyAuraUsed or not STATE.dailyGamePlayed then FN.showNiceToast("⚠️ أكمل المهام الثلاث أولاً!", Color3.fromRGB(255, 209, 102)) return end
-		STATE.dailyBoxClaimed = true STATE.coins = STATE.coins + 120 STATE.xp = STATE.xp + 100
-		FN.saveLocalSettings() FN.updateTopStatsLabel() FN.refreshQuestsUI()
+		if STATE.dailyBoxClaimed or STATE.dailyMsgsSent < 5 or not STATE.dailyAuraUsed or not STATE.dailyGamePlayed then
+			FN.showNiceToast("⚠️ أكمل المهام الثلاث أولاً!", Color3.fromRGB(255, 209, 102))
+			return
+		end
+		STATE.dailyBoxClaimed = true
+		STATE.coins = STATE.coins + 120
+		STATE.xp = STATE.xp + 100
+		FN.saveLocalSettings()
+		FN.updateTopStatsLabel()
+		FN.refreshQuestsUI()
 		FN.showNiceToast("🎊 مبروك! ربحت 120 🪙 و +100 XP!", Color3.fromRGB(6, 214, 160))
 	end)
 	FN.refreshQuestsUI()
@@ -622,14 +958,33 @@ do
 		local bb = playerGui:FindFirstChild(bbName)
 		if not bb then
 			bb = Instance.new("BillboardGui", playerGui)
-			bb.Name, bb.Size, bb.StudsOffsetWorldSpace, bb.AlwaysOnTop, bb.MaxDistance = bbName, UDim2.new(0, 210, 0, 42), Vector3.new(0, 2.35, 0), true, 120
+			bb.Name = bbName
+			bb.Size = UDim2.new(0, 210, 0, 42)
+			bb.StudsOffsetWorldSpace = Vector3.new(0, 2.35, 0)
+			bb.AlwaysOnTop = true
+			bb.MaxDistance = 120
+
 			local bg = Instance.new("Frame", bb)
-			bg.Name, bg.Size, bg.BackgroundColor3, bg.BackgroundTransparency = "Bg", UDim2.new(1, 0, 1, 0), Color3.fromRGB(16, 18, 26), 0.1
+			bg.Name = "Bg"
+			bg.Size = UDim2.new(1, 0, 1, 0)
+			bg.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
+			bg.BackgroundTransparency = 0.1
 			Instance.new("UICorner", bg).CornerRadius = UDim.new(0, 12)
+
 			local st = Instance.new("UIStroke", bg)
-			st.Name, st.Color, st.Thickness = "St", Color3.fromRGB(100, 210, 255), 1.5
+			st.Name = "St"
+			st.Color = Color3.fromRGB(100, 210, 255)
+			st.Thickness = 1.5
+
 			local lbl = Instance.new("TextLabel", bg)
-			lbl.Name, lbl.Size, lbl.Position, lbl.BackgroundTransparency, lbl.Font, lbl.TextSize, lbl.TextWrapped, lbl.TextColor3 = "Lbl", UDim2.new(1, -14, 1, -6), UDim2.new(0, 7, 0, 3), 1, Enum.Font.GothamBold, 13, true, Color3.new(1, 1, 1)
+			lbl.Name = "Lbl"
+			lbl.Size = UDim2.new(1, -14, 1, -6)
+			lbl.Position = UDim2.new(0, 7, 0, 3)
+			lbl.BackgroundTransparency = 1
+			lbl.Font = Enum.Font.GothamBold
+			lbl.TextSize = 13
+			lbl.TextWrapped = true
+			lbl.TextColor3 = Color3.new(1, 1, 1)
 		end
 
 		bb.Adornee = head
@@ -640,76 +995,152 @@ do
 			bb.Enabled = (text ~= "")
 			lbl.Text = text
 			local c = Color3.fromRGB(100, 210, 255)
-			pcall(function() if accentHex then c = Color3.fromHex(accentHex) end end)
+			pcall(function()
+				if accentHex then c = Color3.fromHex(accentHex) end
+			end)
 			if st then st.Color = c end
 			local tid = (STATE.bubbleTimers[plr.UserId] or 0) + 1
 			STATE.bubbleTimers[plr.UserId] = tid
-			task.delay(5.5, function() if STATE.bubbleTimers[plr.UserId] == tid and bb then bb.Enabled = false end end)
+			task.delay(5.5, function()
+				if STATE.bubbleTimers[plr.UserId] == tid and bb then
+					bb.Enabled = false
+				end
+			end)
 		end
 	end
 
 	local aiWin = Instance.new("Frame", gui)
-	aiWin.Size, aiWin.AnchorPoint, aiWin.Position, aiWin.BackgroundColor3, aiWin.Visible, aiWin.ZIndex = UDim2.new(0, 315, 0, 260), Vector2.new(0.5, 0.5), UDim2.new(0.5, 0, 0.5, 0), Color3.fromRGB(16, 20, 30), false, 26
+	aiWin.Size = UDim2.new(0, 315, 0, 260)
+	aiWin.AnchorPoint = Vector2.new(0.5, 0.5)
+	aiWin.Position = UDim2.new(0.5, 0, 0.5, 0)
+	aiWin.BackgroundColor3 = Color3.fromRGB(16, 20, 30)
+	aiWin.Visible = false
+	aiWin.ZIndex = 26
 	Instance.new("UICorner", aiWin).CornerRadius = UDim.new(0, 14)
 	Instance.new("UIStroke", aiWin).Color = Color3.fromRGB(0, 230, 200)
 	FN.makeDraggable(aiWin, aiWin)
 	UI.aiWin = aiWin
 
 	local aiTitle = Instance.new("TextLabel", aiWin)
-	aiTitle.Size, aiTitle.Position, aiTitle.BackgroundTransparency, aiTitle.Text, aiTitle.TextColor3, aiTitle.Font, aiTitle.TextSize, aiTitle.TextXAlignment, aiTitle.ZIndex = UDim2.new(1, -40, 0, 28), UDim2.new(0, 14, 0, 4), 1, "🤖 مساعد 2pac AI الذكي (سريع)", Color3.fromRGB(0, 230, 200), Enum.Font.GothamBold, 12.5, Enum.TextXAlignment.Left, 27
+	aiTitle.Size = UDim2.new(1, -40, 0, 28)
+	aiTitle.Position = UDim2.new(0, 14, 0, 4)
+	aiTitle.BackgroundTransparency = 1
+	aiTitle.Text = "🤖 مساعد 2pac AI الذكي (سريع)"
+	aiTitle.TextColor3 = Color3.fromRGB(0, 230, 200)
+	aiTitle.Font = Enum.Font.GothamBold
+	aiTitle.TextSize = 12.5
+	aiTitle.TextXAlignment = Enum.TextXAlignment.Left
+	aiTitle.ZIndex = 27
+
 	local aiClose = Instance.new("TextButton", aiWin)
-	aiClose.Size, aiClose.Position, aiClose.BackgroundTransparency, aiClose.Text, aiClose.TextColor3, aiClose.Font, aiClose.TextSize, aiClose.ZIndex = UDim2.new(0, 24, 0, 24), UDim2.new(1, -30, 0, 6), 1, "✕", Color3.fromRGB(255, 107, 107), Enum.Font.GothamBold, 14, 27
-	aiClose.MouseButton1Click:Connect(function() FN.playClickSound() aiWin.Visible = false end)
+	aiClose.Size = UDim2.new(0, 24, 0, 24)
+	aiClose.Position = UDim2.new(1, -30, 0, 6)
+	aiClose.BackgroundTransparency = 1
+	aiClose.Text = "✕"
+	aiClose.TextColor3 = Color3.fromRGB(255, 107, 107)
+	aiClose.Font = Enum.Font.GothamBold
+	aiClose.TextSize = 14
+	aiClose.ZIndex = 27
+	aiClose.MouseButton1Click:Connect(function()
+		FN.playClickSound()
+		aiWin.Visible = false
+	end)
 
 	local aiScroll = Instance.new("ScrollingFrame", aiWin)
-	aiScroll.Position, aiScroll.Size, aiScroll.BackgroundTransparency, aiScroll.BorderSizePixel, aiScroll.ScrollBarThickness, aiScroll.CanvasSize, aiScroll.ZIndex = UDim2.new(0, 10, 0, 36), UDim2.new(1, -20, 1, -76), 1, 0, 3, UDim2.new(0, 0, 0, 0), 27
+	aiScroll.Position = UDim2.new(0, 10, 0, 36)
+	aiScroll.Size = UDim2.new(1, -20, 1, -76)
+	aiScroll.BackgroundTransparency = 1
+	aiScroll.BorderSizePixel = 0
+	aiScroll.ScrollBarThickness = 3
+	aiScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+	aiScroll.ZIndex = 27
+
 	local aiLayout = Instance.new("UIListLayout", aiScroll)
 	aiLayout.Padding = UDim.new(0, 4)
-	aiLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() aiScroll.CanvasSize = UDim2.new(0, 0, 0, aiLayout.AbsoluteContentSize.Y + 8) aiScroll.CanvasPosition = Vector2.new(0, aiScroll.CanvasSize.Y.Offset) end)
+	aiLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		aiScroll.CanvasSize = UDim2.new(0, 0, 0, aiLayout.AbsoluteContentSize.Y + 8)
+		aiScroll.CanvasPosition = Vector2.new(0, aiScroll.CanvasSize.Y.Offset)
+	end)
 
 	local function appendAiBubble(who, txt, isBot)
 		local b = Instance.new("TextLabel", aiScroll)
 		b.BackgroundColor3 = isBot and Color3.fromRGB(22, 36, 46) or Color3.fromRGB(30, 34, 48)
-		b.Text, b.TextColor3, b.Font, b.TextSize, b.TextWrapped, b.TextXAlignment, b.ZIndex = " " .. who .. ": " .. txt, isBot and Color3.fromRGB(160, 250, 235) or Color3.new(1, 1, 1), Enum.Font.GothamBold, 11, true, Enum.TextXAlignment.Left, 28
+		b.Text = " " .. who .. ": " .. txt
+		b.TextColor3 = isBot and Color3.fromRGB(160, 250, 235) or Color3.new(1, 1, 1)
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 11
+		b.TextWrapped = true
+		b.TextXAlignment = Enum.TextXAlignment.Left
+		b.ZIndex = 28
 		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
 		b.Size = UDim2.new(1, -6, 0, math.max(24, math.ceil((#who + #txt + 4) / 36) * 16 + 8))
 	end
 	appendAiBubble("🤖 2pac AI", "هلا بيك! اسألني أي شي باللهجة العراقية أو العربية ✨", true)
 
 	local aiInput = Instance.new("TextBox", aiWin)
-	aiInput.Position, aiInput.Size, aiInput.BackgroundColor3, aiInput.TextColor3, aiInput.PlaceholderText, aiInput.Text, aiInput.Font, aiInput.TextSize, aiInput.ZIndex = UDim2.new(0, 10, 1, -34), UDim2.new(1, -72, 0, 26), Color3.fromRGB(26, 30, 42), Color3.new(1, 1, 1), "اسأل الذكاء الاصطناعي...", "", Enum.Font.Gotham, 11, 28
+	aiInput.Position = UDim2.new(0, 10, 1, -34)
+	aiInput.Size = UDim2.new(1, -72, 0, 26)
+	aiInput.BackgroundColor3 = Color3.fromRGB(26, 30, 42)
+	aiInput.TextColor3 = Color3.new(1, 1, 1)
+	aiInput.PlaceholderText = "اسأل الذكاء الاصطناعي..."
+	aiInput.Text = ""
+	aiInput.Font = Enum.Font.Gotham
+	aiInput.TextSize = 11
+	aiInput.ZIndex = 28
 	Instance.new("UICorner", aiInput).CornerRadius = UDim.new(0, 7)
 
 	local aiSendBtn = Instance.new("TextButton", aiWin)
-	aiSendBtn.Position, aiSendBtn.Size, aiSendBtn.BackgroundColor3, aiSendBtn.Text, aiSendBtn.TextColor3, aiSendBtn.Font, aiSendBtn.TextSize, aiSendBtn.ZIndex = UDim2.new(1, -58, 1, -34), UDim2.new(0, 48, 0, 26), Color3.fromRGB(0, 210, 180), "اسأل", Color3.fromRGB(15, 17, 24), Enum.Font.GothamBold, 11, 28
+	aiSendBtn.Position = UDim2.new(1, -58, 1, -34)
+	aiSendBtn.Size = UDim2.new(0, 48, 0, 26)
+	aiSendBtn.BackgroundColor3 = Color3.fromRGB(0, 210, 180)
+	aiSendBtn.Text = "اسأل"
+	aiSendBtn.TextColor3 = Color3.fromRGB(15, 17, 24)
+	aiSendBtn.Font = Enum.Font.GothamBold
+	aiSendBtn.TextSize = 11
+	aiSendBtn.ZIndex = 28
 	Instance.new("UICorner", aiSendBtn).CornerRadius = UDim.new(0, 7)
 
 	local lastAiTick = 0
 	local function getLocalBrain(q)
 		local ql = string.lower(tostring(q or ""))
-		if string.find(ql, "مطور") or string.find(ql, "مالك") then return "المالك هو الأسطورة malk_55117 والمطورين IV_SEE و Fatima_093377 👑"
-		elseif string.find(ql, "هلو") or string.find(ql, "سلام") or string.find(ql, "مرحبا") or string.find(ql, "شلونك") then return "هلا بيك يا غالي! منور 2pac chat V2.5، شلون أقدر أساعدك اليوم؟ ✨"
-		elseif string.find(ql, "كلان") then return "تگدر تصنع كلان خاص بيك من تبويب (🛡️ الكلان) بالأسفل وتقبل أو ترفض طلبات اللاعبين!"
-		elseif string.find(ql, "اوامر") or string.find(ql, "أوامر") then return "تگدر تكتب /kill all أو /freeze all أو /bring all وتضغط زر ⚡ -> (📓 أوامر) تشوف كل الأوامر!"
-		elseif string.find(ql, "نكت") then return "مرة واحد دخل بروكهافن اشترى قصر ونسى يقفل الباب، طلع لقى السيرفر كله نايم بصالته 😂" end
+		if string.find(ql, "مطور") or string.find(ql, "مالك") then
+			return "المالك هو الأسطورة malk_55117 والمطورين IV_SEE و Fatima_093377 👑"
+		elseif string.find(ql, "هلو") or string.find(ql, "سلام") or string.find(ql, "مرحبا") or string.find(ql, "شلونك") then
+			return "هلا بيك يا غالي! منور 2pac chat V2.5، شلون أقدر أساعدك اليوم؟ ✨"
+		elseif string.find(ql, "كلان") then
+			return "تگدر تصنع كلان خاص بيك من تبويب (🛡️ الكلان) بالأسفل وتقبل أو ترفض طلبات اللاعبين!"
+		elseif string.find(ql, "اوامر") or string.find(ql, "أوامر") then
+			return "تگدر تكتب /kill all أو /freeze all أو /bring all وتضغط زر ⚡ -> (📓 أوامر) تشوف كل الأوامر!"
+		elseif string.find(ql, "نكت") then
+			return "مرة واحد دخل بروكهافن اشترى قصر ونسى يقفل الباب، طلع لقى السيرفر كله نايم بصالته 😂"
+		end
 		return nil
 	end
 
 	FN.ask2pacAI = function(promptText, onResultCallback)
-		if tick() - lastAiTick < 2 then if onResultCallback then onResultCallback("⏳ انتظر ثانيتين!") end return end
+		if tick() - lastAiTick < 2 then
+			if onResultCallback then onResultCallback("⏳ انتظر ثانيتين!") end
+			return
+		end
 		lastAiTick = tick()
 		task.spawn(function()
 			local url = "https://pollinations.ai" .. HttpService:UrlEncode("أجب بالعربية باختصار شديد (سطر واحد): " .. tostring(promptText))
 			local reply = nil
 			if requestFunc then
 				local ok, res = pcall(function() return requestFunc({ Url = url, Method = "GET" }) end)
-				if ok and res and res.Body and #res.Body > 1 and #res.Body < 320 and not string.find(res.Body, "<html") then reply = res.Body:gsub("\n", " ") end
+				if ok and res and res.Body and #res.Body > 1 and #res.Body < 320 and not string.find(res.Body, "<html") then
+					reply = res.Body:gsub("\n", " ")
+				end
 			end
 			if not reply then
 				local ok, raw = pcall(function() return game:HttpGet(url, true) end)
-				if ok and raw and #raw > 1 and #raw < 320 and not string.find(raw, "<html") then reply = raw:gsub("\n", " ") end
+				if ok and raw and #raw > 1 and #raw < 320 and not string.find(raw, "<html") then
+					reply = raw:gsub("\n", " ")
+				end
 			end
-			if not reply then reply = getLocalBrain(promptText) or ("سؤالك حلو يا " .. player.DisplayName .. "! استمتع بوقتك في 2pac chat V2.5 👑") end
+			if not reply then
+				reply = getLocalBrain(promptText) or ("سؤالك حلو يا " .. player.DisplayName .. "! استمتع بوقتك في 2pac chat V2.5 👑")
+			end
 			if onResultCallback then onResultCallback(reply) end
 		end)
 	end
@@ -719,60 +1150,126 @@ do
 		if q:gsub("%s", "") == "" then return end
 		aiInput.Text = ""
 		appendAiBubble("أنت", q, false)
-		FN.ask2pacAI(q, function(ans) appendAiBubble("🤖 2pac AI", ans, true) end)
+		FN.ask2pacAI(q, function(ans)
+			appendAiBubble("🤖 2pac AI", ans, true)
+		end)
 	end
 	aiSendBtn.MouseButton1Click:Connect(function() FN.playClickSound() submitAiWindow() end)
 	aiInput.FocusLost:Connect(function(e) if e then submitAiWindow() end end)
 end
 do
 	local profileWin = Instance.new("Frame", gui)
-	profileWin.Size, profileWin.AnchorPoint, profileWin.Position, profileWin.BackgroundColor3, profileWin.Visible, profileWin.ZIndex = UDim2.new(0, 285, 0, 295), Vector2.new(0.5, 0.5), UDim2.new(0.5, 0, 0.5, 0), Color3.fromRGB(22, 23, 30), false, 20
+	profileWin.Size = UDim2.new(0, 285, 0, 295)
+	profileWin.AnchorPoint = Vector2.new(0.5, 0.5)
+	profileWin.Position = UDim2.new(0.5, 0, 0.5, 0)
+	profileWin.BackgroundColor3 = Color3.fromRGB(22, 23, 30)
+	profileWin.Visible = false
+	profileWin.ZIndex = 20
 	Instance.new("UICorner", profileWin).CornerRadius = UDim.new(0, 12)
 	Instance.new("UIStroke", profileWin).Color = Color3.fromRGB(100, 210, 255)
 	FN.makeDraggable(profileWin, profileWin)
 	UI.profileWin = profileWin
 
 	local pwTitle = Instance.new("TextLabel", profileWin)
-	pwTitle.Size, pwTitle.Position, pwTitle.BackgroundTransparency, pwTitle.Text, pwTitle.TextColor3, pwTitle.Font, pwTitle.TextSize, pwTitle.TextXAlignment, pwTitle.ZIndex = UDim2.new(1, -36, 0, 28), UDim2.new(0, 12, 0, 4), 1, "👤 بروفايلي وإعدادات الواجهة", Color3.new(1, 1, 1), Enum.Font.GothamBold, 13, Enum.TextXAlignment.Left, 21
+	pwTitle.Size = UDim2.new(1, -36, 0, 28)
+	pwTitle.Position = UDim2.new(0, 12, 0, 4)
+	pwTitle.BackgroundTransparency = 1
+	pwTitle.Text = "👤 بروفايلي وإعدادات الواجهة"
+	pwTitle.TextColor3 = Color3.new(1, 1, 1)
+	pwTitle.Font = Enum.Font.GothamBold
+	pwTitle.TextSize = 13
+	pwTitle.TextXAlignment = Enum.TextXAlignment.Left
+	pwTitle.ZIndex = 21
+
 	local pwClose = Instance.new("TextButton", profileWin)
-	pwClose.Size, pwClose.Position, pwClose.BackgroundTransparency, pwClose.Text, pwClose.TextColor3, pwClose.Font, pwClose.TextSize, pwClose.ZIndex = UDim2.new(0, 24, 0, 24), UDim2.new(1, -28, 0, 6), 1, "✕", Color3.fromRGB(255, 107, 107), Enum.Font.GothamBold, 13, 21
+	pwClose.Size = UDim2.new(0, 24, 0, 24)
+	pwClose.Position = UDim2.new(1, -28, 0, 6)
+	pwClose.BackgroundTransparency = 1
+	pwClose.Text = "✕"
+	pwClose.TextColor3 = Color3.fromRGB(255, 107, 107)
+	pwClose.Font = Enum.Font.GothamBold
+	pwClose.TextSize = 13
+	pwClose.ZIndex = 21
 	pwClose.MouseButton1Click:Connect(function() FN.playClickSound() profileWin.Visible = false end)
 
 	local bioBox = Instance.new("TextBox", profileWin)
-	bioBox.Size, bioBox.Position, bioBox.BackgroundColor3, bioBox.TextColor3, bioBox.Text, bioBox.PlaceholderText, bioBox.TextWrapped, bioBox.Font, bioBox.TextSize, bioBox.ZIndex = UDim2.new(1, -24, 0, 42), UDim2.new(0, 12, 0, 34), Color3.fromRGB(30, 32, 42), Color3.new(1, 1, 1), STATE.userBioText, "اكتب نبذة عنك...", true, Enum.Font.Gotham, 11.5, 21
+	bioBox.Size = UDim2.new(1, -24, 0, 42)
+	bioBox.Position = UDim2.new(0, 12, 0, 34)
+	bioBox.BackgroundColor3 = Color3.fromRGB(30, 32, 42)
+	bioBox.TextColor3 = Color3.new(1, 1, 1)
+	bioBox.Text = STATE.userBioText
+	bioBox.PlaceholderText = "اكتب نبذة عنك..."
+	bioBox.TextWrapped = true
+	bioBox.Font = Enum.Font.Gotham
+	bioBox.TextSize = 11.5
+	bioBox.ZIndex = 21
 	Instance.new("UICorner", bioBox).CornerRadius = UDim.new(0, 8)
 
 	local avatarBox = Instance.new("TextBox", profileWin)
-	avatarBox.Size, avatarBox.Position, avatarBox.BackgroundColor3, avatarBox.TextColor3, avatarBox.Text, avatarBox.PlaceholderText, avatarBox.Font, avatarBox.TextSize, avatarBox.ZIndex = UDim2.new(1, -24, 0, 26), UDim2.new(0, 12, 0, 82), Color3.fromRGB(30, 32, 42), Color3.new(1, 1, 1), STATE.customAvatarId, "ID صورة رمزية (اختياري)", Enum.Font.Gotham, 11, 21
+	avatarBox.Size = UDim2.new(1, -24, 0, 26)
+	avatarBox.Position = UDim2.new(0, 12, 0, 82)
+	avatarBox.BackgroundColor3 = Color3.fromRGB(30, 32, 42)
+	avatarBox.TextColor3 = Color3.new(1, 1, 1)
+	avatarBox.Text = STATE.customAvatarId
+	avatarBox.PlaceholderText = "ID صورة رمزية (اختياري)"
+	avatarBox.Font = Enum.Font.Gotham
+	avatarBox.TextSize = 11
+	avatarBox.ZIndex = 21
 	Instance.new("UICorner", avatarBox).CornerRadius = UDim.new(0, 8)
 
 	local themeBtn = Instance.new("TextButton", profileWin)
-	themeBtn.Size, themeBtn.Position, themeBtn.BackgroundColor3, themeBtn.TextColor3, themeBtn.Font, themeBtn.TextSize, themeBtn.ZIndex = UDim2.new(1, -24, 0, 26), UDim2.new(0, 12, 0, 114), Color3.fromRGB(35, 40, 56), Color3.fromRGB(255, 209, 102), Enum.Font.GothamBold, 11, 21
+	themeBtn.Size = UDim2.new(1, -24, 0, 26)
+	themeBtn.Position = UDim2.new(0, 12, 0, 114)
+	themeBtn.BackgroundColor3 = Color3.fromRGB(35, 40, 56)
+	themeBtn.TextColor3 = Color3.fromRGB(255, 209, 102)
+	themeBtn.Font = Enum.Font.GothamBold
+	themeBtn.TextSize = 11
+	themeBtn.ZIndex = 21
 	themeBtn.Text = "🎨 الثيم: " .. ((THEMES[STATE.selectedThemeIndex] or THEMES[1]).name)
 	Instance.new("UICorner", themeBtn).CornerRadius = UDim.new(0, 8)
 	themeBtn.MouseButton1Click:Connect(function()
 		FN.playClickSound()
 		STATE.selectedThemeIndex = (STATE.selectedThemeIndex % #THEMES) + 1
 		local th = THEMES[STATE.selectedThemeIndex] or THEMES[1]
-		UI.frame.BackgroundColor3, UI.frame.BackgroundTransparency, UI.header.BackgroundColor3, UI.frameStroke.Color = th.bg, th.trans or 0.14, th.head, th.stroke
+		UI.frame.BackgroundColor3 = th.bg
+		UI.frame.BackgroundTransparency = th.trans or 0.14
+		UI.header.BackgroundColor3 = th.head
+		UI.frameStroke.Color = th.stroke
 		themeBtn.Text = "🎨 الثيم: " .. th.name
 		FN.saveLocalSettings()
 	end)
 
 	local resetPosBtn = Instance.new("TextButton", profileWin)
-	resetPosBtn.Size, resetPosBtn.Position, resetPosBtn.BackgroundColor3, resetPosBtn.Text, resetPosBtn.TextColor3, resetPosBtn.Font, resetPosBtn.TextSize, resetPosBtn.ZIndex = UDim2.new(1, -24, 0, 26), UDim2.new(0, 12, 0, 146), Color3.fromRGB(55, 62, 82), "🔄 إعادة ضبط أماكن الواجهة", Color3.new(1, 1, 1), Enum.Font.GothamBold, 11, 21
+	resetPosBtn.Size = UDim2.new(1, -24, 0, 26)
+	resetPosBtn.Position = UDim2.new(0, 12, 0, 146)
+	resetPosBtn.BackgroundColor3 = Color3.fromRGB(55, 62, 82)
+	resetPosBtn.Text = "🔄 إعادة ضبط أماكن الواجهة"
+	resetPosBtn.TextColor3 = Color3.new(1, 1, 1)
+	resetPosBtn.Font = Enum.Font.GothamBold
+	resetPosBtn.TextSize = 11
+	resetPosBtn.ZIndex = 21
 	Instance.new("UICorner", resetPosBtn).CornerRadius = UDim.new(0, 8)
 	resetPosBtn.MouseButton1Click:Connect(function()
 		FN.playClickSound()
-		STATE.dockPosX, STATE.dockPosY = IS_MOBILE and 112 or 165, IS_MOBILE and 6 or 8
-		STATE.chatPosX, STATE.chatPosY = IS_MOBILE and 8 or 12, IS_MOBILE and 64 or 74
-		UI.smartDock.Position, UI.frame.Position = UDim2.new(0, STATE.dockPosX, 0, STATE.dockPosY), UDim2.new(0, STATE.chatPosX, 0, STATE.chatPosY)
+		STATE.dockPosX = IS_MOBILE and 112 or 165
+		STATE.dockPosY = IS_MOBILE and 6 or 8
+		STATE.chatPosX = IS_MOBILE and 8 or 12
+		STATE.chatPosY = IS_MOBILE and 64 or 74
+		UI.smartDock.Position = UDim2.new(0, STATE.dockPosX, 0, STATE.dockPosY)
+		UI.frame.Position = UDim2.new(0, STATE.chatPosX, 0, STATE.chatPosY)
 		FN.saveLocalSettings()
 		FN.showNiceToast("✅ تمت إعادة الواجهة لمكانها المثالي!", Color3.fromRGB(6, 214, 160))
 	end)
 
 	local saveProfileBtn = Instance.new("TextButton", profileWin)
-	saveProfileBtn.Size, saveProfileBtn.Position, saveProfileBtn.BackgroundColor3, saveProfileBtn.Text, saveProfileBtn.TextColor3, saveProfileBtn.Font, saveProfileBtn.TextSize, saveProfileBtn.ZIndex = UDim2.new(1, -24, 0, 28), UDim2.new(0, 12, 0, 178), Color3.fromRGB(6, 214, 160), "حفظ التعديلات", Color3.fromRGB(15, 17, 24), Enum.Font.GothamBold, 12, 21
+	saveProfileBtn.Size = UDim2.new(1, -24, 0, 28)
+	saveProfileBtn.Position = UDim2.new(0, 12, 0, 178)
+	saveProfileBtn.BackgroundColor3 = Color3.fromRGB(6, 214, 160)
+	saveProfileBtn.Text = "حفظ التعديلات"
+	saveProfileBtn.TextColor3 = Color3.fromRGB(15, 17, 24)
+	saveProfileBtn.Font = Enum.Font.GothamBold
+	saveProfileBtn.TextSize = 12
+	saveProfileBtn.ZIndex = 21
 	Instance.new("UICorner", saveProfileBtn).CornerRadius = UDim.new(0, 8)
 	saveProfileBtn.MouseButton1Click:Connect(function()
 		FN.playClickSound()
@@ -784,40 +1281,95 @@ do
 	end)
 
 	local roleInfoLbl = Instance.new("TextLabel", profileWin)
-	roleInfoLbl.Size, roleInfoLbl.Position, roleInfoLbl.BackgroundTransparency, roleInfoLbl.TextWrapped, roleInfoLbl.TextColor3, roleInfoLbl.Font, roleInfoLbl.TextSize, roleInfoLbl.ZIndex = UDim2.new(1, -24, 0, 42), UDim2.new(0, 12, 0, 212), 1, true, Color3.fromRGB(255, 209, 102), Enum.Font.GothamBold, 10.5, 21
+	roleInfoLbl.Size = UDim2.new(1, -24, 0, 42)
+	roleInfoLbl.Position = UDim2.new(0, 12, 0, 212)
+	roleInfoLbl.BackgroundTransparency = 1
+	roleInfoLbl.TextWrapped = true
+	roleInfoLbl.TextColor3 = Color3.fromRGB(255, 209, 102)
+	roleInfoLbl.Font = Enum.Font.GothamBold
+	roleInfoLbl.TextSize = 10.5
+	roleInfoLbl.ZIndex = 21
 	roleInfoLbl.Text = "الرتبة: " .. getRole(player.Name) .. " | Lv." .. tostring(STATE.level) .. " | 🪙" .. tostring(STATE.coins) .. "\n❤️ الإعجابات: " .. tostring(STATE.likesCount) .. " | 🛡️ الكلان: " .. (STATE.clanTag ~= "" and STATE.clanTag or "بدون")
 	UI.roleInfoLbl = roleInfoLbl
 
 	local userCardWin = Instance.new("Frame", gui)
-	userCardWin.Size, userCardWin.AnchorPoint, userCardWin.Position, userCardWin.BackgroundColor3, userCardWin.Visible, userCardWin.ZIndex = UDim2.new(0, 275, 0, 255), Vector2.new(0.5, 0.5), UDim2.new(0.5, 0, 0.5, 0), Color3.fromRGB(20, 22, 30), false, 24
+	userCardWin.Size = UDim2.new(0, 275, 0, 255)
+	userCardWin.AnchorPoint = Vector2.new(0.5, 0.5)
+	userCardWin.Position = UDim2.new(0.5, 0, 0.5, 0)
+	userCardWin.BackgroundColor3 = Color3.fromRGB(20, 22, 30)
+	userCardWin.Visible = false
+	userCardWin.ZIndex = 24
 	Instance.new("UICorner", userCardWin).CornerRadius = UDim.new(0, 14)
 	Instance.new("UIStroke", userCardWin).Color = Color3.fromRGB(255, 209, 102)
 	FN.makeDraggable(userCardWin, userCardWin)
 
 	local ucClose = Instance.new("TextButton", userCardWin)
-	ucClose.Size, ucClose.Position, ucClose.BackgroundTransparency, ucClose.Text, ucClose.TextColor3, ucClose.Font, ucClose.TextSize, ucClose.ZIndex = UDim2.new(0, 24, 0, 24), UDim2.new(1, -28, 0, 6), 1, "✕", Color3.fromRGB(255, 107, 107), Enum.Font.GothamBold, 13, 25
+	ucClose.Size = UDim2.new(0, 24, 0, 24)
+	ucClose.Position = UDim2.new(1, -28, 0, 6)
+	ucClose.BackgroundTransparency = 1
+	ucClose.Text = "✕"
+	ucClose.TextColor3 = Color3.fromRGB(255, 107, 107)
+	ucClose.Font = Enum.Font.GothamBold
+	ucClose.TextSize = 13
+	ucClose.ZIndex = 25
 	ucClose.MouseButton1Click:Connect(function() FN.playClickSound() userCardWin.Visible = false end)
 
 	local ucAvatar = Instance.new("ImageLabel", userCardWin)
-	ucAvatar.Size, ucAvatar.Position, ucAvatar.BackgroundColor3, ucAvatar.ZIndex = UDim2.new(0, 50, 0, 50), UDim2.new(0.5, -25, 0, 10), Color3.fromRGB(30, 32, 42), 25
+	ucAvatar.Size = UDim2.new(0, 50, 0, 50)
+	ucAvatar.Position = UDim2.new(0.5, -25, 0, 10)
+	ucAvatar.BackgroundColor3 = Color3.fromRGB(30, 32, 42)
+	ucAvatar.ZIndex = 25
 	Instance.new("UICorner", ucAvatar).CornerRadius = UDim.new(1, 0)
 
 	local ucName = Instance.new("TextLabel", userCardWin)
-	ucName.Size, ucName.Position, ucName.BackgroundTransparency, ucName.TextColor3, ucName.Font, ucName.TextSize, ucName.ZIndex = UDim2.new(1, -20, 0, 18), UDim2.new(0, 10, 0, 64), 1, Color3.new(1, 1, 1), Enum.Font.GothamBold, 13, 25
+	ucName.Size = UDim2.new(1, -20, 0, 18)
+	ucName.Position = UDim2.new(0, 10, 0, 64)
+	ucName.BackgroundTransparency = 1
+	ucName.TextColor3 = Color3.new(1, 1, 1)
+	ucName.Font = Enum.Font.GothamBold
+	ucName.TextSize = 13
+	ucName.ZIndex = 25
 
 	local ucStatsLbl = Instance.new("TextLabel", userCardWin)
-	ucStatsLbl.Size, ucStatsLbl.Position, ucStatsLbl.BackgroundTransparency, ucStatsLbl.TextColor3, ucStatsLbl.Font, ucStatsLbl.TextSize, ucStatsLbl.ZIndex = UDim2.new(1, -20, 0, 18), UDim2.new(0, 10, 0, 84), 1, Color3.fromRGB(100, 210, 255), Enum.Font.GothamBold, 10.5, 25
+	ucStatsLbl.Size = UDim2.new(1, -20, 0, 18)
+	ucStatsLbl.Position = UDim2.new(0, 10, 0, 84)
+	ucStatsLbl.BackgroundTransparency = 1
+	ucStatsLbl.TextColor3 = Color3.fromRGB(100, 210, 255)
+	ucStatsLbl.Font = Enum.Font.GothamBold
+	ucStatsLbl.TextSize = 10.5
+	ucStatsLbl.ZIndex = 25
 
 	local ucBio = Instance.new("TextLabel", userCardWin)
-	ucBio.Size, ucBio.Position, ucBio.BackgroundColor3, ucBio.TextColor3, ucBio.Font, ucBio.TextSize, ucBio.TextWrapped, ucBio.ZIndex = UDim2.new(1, -24, 0, 40), UDim2.new(0, 12, 0, 106), Color3.fromRGB(30, 32, 42), Color3.fromRGB(210, 215, 230), Enum.Font.Gotham, 11, true, 25
+	ucBio.Size = UDim2.new(1, -24, 0, 40)
+	ucBio.Position = UDim2.new(0, 12, 0, 106)
+	ucBio.BackgroundColor3 = Color3.fromRGB(30, 32, 42)
+	ucBio.TextColor3 = Color3.fromRGB(210, 215, 230)
+	ucBio.Font = Enum.Font.Gotham
+	ucBio.TextSize = 11
+	ucBio.TextWrapped = true
+	ucBio.ZIndex = 25
 	Instance.new("UICorner", ucBio).CornerRadius = UDim.new(0, 8)
 
 	local ucLikeBtn = Instance.new("TextButton", userCardWin)
-	ucLikeBtn.Size, ucLikeBtn.Position, ucLikeBtn.BackgroundColor3, ucLikeBtn.Text, ucLikeBtn.TextColor3, ucLikeBtn.Font, ucLikeBtn.TextSize, ucLikeBtn.ZIndex = UDim2.new(1, -24, 0, 26), UDim2.new(0, 12, 0, 152), Color3.fromRGB(255, 75, 120), "❤️ إعجاب بالبروفايل", Color3.new(1, 1, 1), Enum.Font.GothamBold, 11.5, 25
+	ucLikeBtn.Size = UDim2.new(1, -24, 0, 26)
+	ucLikeBtn.Position = UDim2.new(0, 12, 0, 152)
+	ucLikeBtn.BackgroundColor3 = Color3.fromRGB(255, 75, 120)
+	ucLikeBtn.Text = "❤️ إعجاب بالبروفايل"
+	ucLikeBtn.TextColor3 = Color3.new(1, 1, 1)
+	ucLikeBtn.Font = Enum.Font.GothamBold
+	ucLikeBtn.TextSize = 11.5
+	ucLikeBtn.ZIndex = 25
 	Instance.new("UICorner", ucLikeBtn).CornerRadius = UDim.new(0, 8)
 
 	local ucDmBtn = Instance.new("TextButton", userCardWin)
-	ucDmBtn.Size, ucDmBtn.Position, ucDmBtn.BackgroundColor3, ucDmBtn.Text, ucDmBtn.TextColor3, ucDmBtn.Font, ucDmBtn.TextSize, ucDmBtn.ZIndex = UDim2.new(1, -24, 0, 28), UDim2.new(0, 12, 0, 184), Color3.fromRGB(0, 180, 216), "📩 مراسلة خاصة (همس)", Color3.new(1, 1, 1), Enum.Font.GothamBold, 12, 25
+	ucDmBtn.Size = UDim2.new(1, -24, 0, 28)
+	ucDmBtn.Position = UDim2.new(0, 12, 0, 184)
+	ucDmBtn.BackgroundColor3 = Color3.fromRGB(0, 180, 216)
+	ucDmBtn.Text = "📩 مراسلة خاصة (همس)"
+	ucDmBtn.TextColor3 = Color3.new(1, 1, 1)
+	ucDmBtn.Font = Enum.Font.GothamBold
+	ucDmBtn.TextSize = 12
+	ucDmBtn.ZIndex = 25
 	Instance.new("UICorner", ucDmBtn).CornerRadius = UDim.new(0, 8)
 
 	local selectedCardUser = nil
@@ -833,14 +1385,18 @@ do
 		ucAvatar.Image = (finalAv and tostring(finalAv) ~= "") and ("rbxthumb://type=Asset&id=" .. tostring(finalAv) .. "&w=150&h=150") or ("rbxthumb://type=AvatarHeadShot&id=" .. uidStr .. "&w=150&h=150")
 		userCardWin.Visible = true
 	end
+
 	ucLikeBtn.MouseButton1Click:Connect(function()
 		FN.playClickSound()
 		if selectedCardUser then
-			FN.pushToFirebase(player.DisplayName, selectedCardUser.userId, "#ff4d6d", "PROFILE_LIKE", selectedCardUser.userId, "", true)
+			if FN.pushToFirebase then
+				FN.pushToFirebase(player.DisplayName, selectedCardUser.userId, "#ff4d6d", "PROFILE_LIKE", selectedCardUser.userId, "", true)
+			end
 			FN.showNiceToast("❤️ أرسلت إعجاباً إلى " .. selectedCardUser.displayName, Color3.fromRGB(255, 100, 150))
 			userCardWin.Visible = false
 		end
 	end)
+
 	ucDmBtn.MouseButton1Click:Connect(function()
 		FN.playClickSound()
 		if selectedCardUser then
@@ -850,22 +1406,57 @@ do
 			userCardWin.Visible = false
 		end
 	end)
-
-	-- شريط الرد وقائمة الرسائل مع تفاعل الإيموجيات عند النقر
+end
+do
 	local replyBar = Instance.new("Frame", UI.pageChat)
-	replyBar.Position, replyBar.Size, replyBar.BackgroundColor3, replyBar.Visible, replyBar.ZIndex = UDim2.new(0, 8, 1, -48), UDim2.new(1, -16, 0, 15), Color3.fromRGB(30, 36, 52), false, 9
+	replyBar.Position = UDim2.new(0, 8, 1, -48)
+	replyBar.Size = UDim2.new(1, -16, 0, 15)
+	replyBar.BackgroundColor3 = Color3.fromRGB(30, 36, 52)
+	replyBar.Visible = false
+	replyBar.ZIndex = 9
 	Instance.new("UICorner", replyBar).CornerRadius = UDim.new(0, 5)
+
 	local replyLbl = Instance.new("TextLabel", replyBar)
-	replyLbl.Size, replyLbl.Position, replyLbl.BackgroundTransparency, replyLbl.TextColor3, replyLbl.Font, replyLbl.TextSize, replyLbl.TextXAlignment, replyLbl.TextTruncate, replyLbl.ZIndex = UDim2.new(1, -18, 1, 0), UDim2.new(0, 6, 0, 0), 1, Color3.fromRGB(255, 209, 102), Enum.Font.GothamBold, 9, Enum.TextXAlignment.Left, Enum.TextTruncate.AtEnd, 10
+	replyLbl.Size = UDim2.new(1, -18, 1, 0)
+	replyLbl.Position = UDim2.new(0, 6, 0, 0)
+	replyLbl.BackgroundTransparency = 1
+	replyLbl.TextColor3 = Color3.fromRGB(255, 209, 102)
+	replyLbl.Font = Enum.Font.GothamBold
+	replyLbl.TextSize = 9
+	replyLbl.TextXAlignment = Enum.TextXAlignment.Left
+	replyLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	replyLbl.ZIndex = 10
+
 	local cancelRepBtn = Instance.new("TextButton", replyBar)
-	cancelRepBtn.Size, cancelRepBtn.Position, cancelRepBtn.BackgroundTransparency, cancelRepBtn.Text, cancelRepBtn.TextColor3, cancelRepBtn.Font, cancelRepBtn.TextSize, cancelRepBtn.ZIndex = UDim2.new(0, 16, 1, 0), UDim2.new(1, -16, 0, 0), 1, "✕", Color3.fromRGB(255, 107, 107), Enum.Font.GothamBold, 10, 10
-	cancelRepBtn.MouseButton1Click:Connect(function() STATE.replyingToData = nil replyBar.Visible = false end)
+	cancelRepBtn.Size = UDim2.new(0, 16, 1, 0)
+	cancelRepBtn.Position = UDim2.new(1, -16, 0, 0)
+	cancelRepBtn.BackgroundTransparency = 1
+	cancelRepBtn.Text = "✕"
+	cancelRepBtn.TextColor3 = Color3.fromRGB(255, 107, 107)
+	cancelRepBtn.Font = Enum.Font.GothamBold
+	cancelRepBtn.TextSize = 10
+	cancelRepBtn.ZIndex = 10
+	cancelRepBtn.MouseButton1Click:Connect(function()
+		STATE.replyingToData = nil
+		replyBar.Visible = false
+	end)
 
 	local messages = Instance.new("ScrollingFrame", UI.pageChat)
-	messages.Position, messages.Size, messages.BackgroundTransparency, messages.BorderSizePixel, messages.ScrollBarThickness, messages.ScrollBarImageColor3, messages.CanvasSize = UDim2.new(0, 8, 0, 2), UDim2.new(1, -16, 1, -50), 1, 0, 3, Color3.fromRGB(100, 210, 255), UDim2.new(0, 0, 0, 0)
+	messages.Position = UDim2.new(0, 8, 0, 2)
+	messages.Size = UDim2.new(1, -16, 1, -50)
+	messages.BackgroundTransparency = 1
+	messages.BorderSizePixel = 0
+	messages.ScrollBarThickness = 3
+	messages.ScrollBarImageColor3 = Color3.fromRGB(100, 210, 255)
+	messages.CanvasSize = UDim2.new(0, 0, 0, 0)
+
 	local layout = Instance.new("UIListLayout", messages)
-	layout.Padding, layout.SortOrder = UDim.new(0, 2), Enum.SortOrder.LayoutOrder
-	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() messages.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 6) messages.CanvasPosition = Vector2.new(0, messages.CanvasSize.Y.Offset) end)
+	layout.Padding = UDim.new(0, 2)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		messages.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 6)
+		messages.CanvasPosition = Vector2.new(0, messages.CanvasSize.Y.Offset)
+	end)
 
 	UI.reactionCounters = {}
 	FN.addMessageToUI = function(senderName, text, colorHex, roleType, senderUserId, avatarImgId, replyQuote, rawUsername, msgUniqueId)
@@ -878,44 +1469,75 @@ do
 		holder.BackgroundColor3 = (roleType == "DEV") and Color3.fromRGB(16, 17, 24) or (isRoyal and Color3.fromRGB(30, 22, 35) or Color3.fromRGB(22, 25, 34))
 		holder.BackgroundTransparency = (roleType == "DEV" or isRoyal) and 0.25 or 0.96
 		Instance.new("UICorner", holder).CornerRadius = UDim.new(0, 6)
-		if roleType == "DEV" or isRoyal then Instance.new("UIStroke", holder).Color = (roleType == "QUEEN" and Color3.fromRGB(255, 110, 180)) or Color3.fromRGB(255, 215, 0) end
+		if roleType == "DEV" or isRoyal then
+			Instance.new("UIStroke", holder).Color = (roleType == "QUEEN" and Color3.fromRGB(255, 110, 180)) or Color3.fromRGB(255, 215, 0)
+		end
 
 		local avatarImg = Instance.new("ImageButton", holder)
-		avatarImg.Size, avatarImg.Position, avatarImg.BackgroundColor3, avatarImg.ZIndex = UDim2.new(0, 19, 0, 19), UDim2.new(0, 3, 0, 1.5), Color3.fromRGB(30, 34, 46), 5
+		avatarImg.Size = UDim2.new(0, 19, 0, 19)
+		avatarImg.Position = UDim2.new(0, 3, 0, 1.5)
+		avatarImg.BackgroundColor3 = Color3.fromRGB(30, 34, 46)
+		avatarImg.ZIndex = 5
 		Instance.new("UICorner", avatarImg).CornerRadius = UDim.new(1, 0)
 		avatarImg.Image = (avatarImgId and tostring(avatarImgId) ~= "") and ("rbxthumb://type=Asset&id=" .. tostring(avatarImgId) .. "&w=150&h=150") or ("rbxthumb://type=AvatarHeadShot&id=" .. tostring(tonumber(senderUserId) or player.UserId) .. "&w=150&h=150")
 		avatarImg.MouseButton1Click:Connect(function()
 			FN.playClickSound()
-			if senderUserId and tostring(senderUserId) ~= tostring(player.UserId) then FN.openUserProfileCard(senderUserId, rawUsername or cleanName, cleanName, avatarImgId)
-			else profileWin.Visible = true end
+			if senderUserId and tostring(senderUserId) ~= tostring(player.UserId) and FN.openUserProfileCard then
+				FN.openUserProfileCard(senderUserId, rawUsername or cleanName, cleanName, avatarImgId)
+			elseif UI.profileWin then
+				UI.profileWin.Visible = true
+			end
 		end)
 
 		local yOff = 2
 		if replyQuote and tostring(replyQuote) ~= "" then
 			local qL = Instance.new("TextLabel", holder)
-			qL.Size, qL.Position, qL.BackgroundTransparency, qL.Text, qL.TextColor3, qL.Font, qL.TextSize, qL.TextXAlignment, qL.TextTruncate = UDim2.new(1, -28, 0, 11), UDim2.new(0, 25, 0, 1), 1, "╭ ↩️ " .. tostring(replyQuote):gsub("<", ""):gsub(">", ""), Color3.fromRGB(175, 185, 205), Enum.Font.Gotham, 8.5, Enum.TextXAlignment.Left, Enum.TextTruncate.AtEnd
+			qL.Size = UDim2.new(1, -28, 0, 11)
+			qL.Position = UDim2.new(0, 25, 0, 1)
+			qL.BackgroundTransparency = 1
+			qL.Text = "╭ ↩️ " .. tostring(replyQuote):gsub("<", ""):gsub(">", "")
+			qL.TextColor3 = Color3.fromRGB(175, 185, 205)
+			qL.Font = Enum.Font.Gotham
+			qL.TextSize = 8.5
+			qL.TextXAlignment = Enum.TextXAlignment.Left
+			qL.TextTruncate = Enum.TextTruncate.AtEnd
 			yOff = 12
 		end
 
 		local namePrefix = (roleType == "DEV" and '<font color="#ffd166"><b>⚡ ' .. cleanName .. ':</b></font> ') or (roleType == "KING" and '<font color="#ffd700"><b>👑 ' .. cleanName .. ':</b></font> ') or (roleType == "QUEEN" and '<font color="#ff6eb4"><b>👑 ' .. cleanName .. ':</b></font> ') or (roleType == "ADMIN" and '<font color="#ffd166"><b>🛡️ ' .. cleanName .. ':</b></font> ') or ('<font color="' .. (colorHex or "#ffd166") .. '"><b>' .. cleanName .. ':</b></font> ')
 		local label = Instance.new("TextLabel", holder)
-		label.Position, label.BackgroundTransparency, label.RichText, label.TextWrapped, label.TextXAlignment, label.TextColor3, label.Font, label.TextSize = UDim2.new(0, 25, 0, yOff), 1, true, true, Enum.TextXAlignment.Left, Color3.new(1, 1, 1), Enum.Font.GothamBold, 12.5
+		label.Position = UDim2.new(0, 25, 0, yOff)
+		label.BackgroundTransparency = 1
+		label.RichText = true
+		label.TextWrapped = true
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.TextColor3 = Color3.new(1, 1, 1)
+		label.Font = Enum.Font.GothamBold
+		label.TextSize = 12.5
 		label.Text = namePrefix .. '<font color="#ffffff">' .. cleanText .. '</font>'
+
 		local lines = math.max(1, math.ceil((#cleanName + #cleanText + 3) / (IS_MOBILE and 34 or 42)))
 		local baseH = math.max(22, yOff + lines * 16 + 2)
 		label.Size = UDim2.new(1, -28, 0, lines * 16)
 
-		-- شريط الإيموجيات والرد والنسخ يظهر عند النقر على الرسالة
 		local reactBar = Instance.new("Frame", holder)
-		reactBar.Size, reactBar.Position, reactBar.BackgroundTransparency, reactBar.Visible, reactBar.ZIndex = UDim2.new(1, -28, 0, 16), UDim2.new(0, 25, 0, baseH), 1, false, 6
+		reactBar.Size = UDim2.new(1, -28, 0, 16)
+		reactBar.Position = UDim2.new(0, 25, 0, baseH)
+		reactBar.BackgroundTransparency = 1
+		reactBar.Visible = false
+		reactBar.ZIndex = 6
+
 		local rbLayout = Instance.new("UIListLayout", reactBar)
-		rbLayout.FillDirection, rbLayout.Padding = Enum.FillDirection.Horizontal, UDim.new(0, 3)
+		rbLayout.FillDirection = Enum.FillDirection.Horizontal
+		rbLayout.Padding = UDim.new(0, 3)
 
 		local expanded = false
 		local function refreshH()
 			local hasCnt = false
 			if UI.reactionCounters[mKey] then
-				for _, e in pairs(UI.reactionCounters[mKey]) do if type(e) == "table" and e.count > 0 then hasCnt = true break end end
+				for _, e in pairs(UI.reactionCounters[mKey]) do
+					if type(e) == "table" and e.count > 0 then hasCnt = true break end
+				end
 			end
 			reactBar.Visible = (expanded or hasCnt)
 			holder.Size = UDim2.new(1, -4, 0, reactBar.Visible and (baseH + 18) or baseH)
@@ -924,20 +1546,36 @@ do
 		UI.reactionCounters[mKey] = { refresh = refreshH }
 		for _, emo in ipairs({ "❤️", "😂", "🔥", "👑" }) do
 			local rb = Instance.new("TextButton", reactBar)
-			rb.Size, rb.BackgroundColor3, rb.Text, rb.TextColor3, rb.Font, rb.TextSize, rb.ZIndex = UDim2.new(0, 28, 0, 15), Color3.fromRGB(32, 36, 50), emo .. " 0", Color3.fromRGB(220, 225, 240), Enum.Font.GothamBold, 8.5, 7
+			rb.Size = UDim2.new(0, 28, 0, 15)
+			rb.BackgroundColor3 = Color3.fromRGB(32, 36, 50)
+			rb.Text = emo .. " 0"
+			rb.TextColor3 = Color3.fromRGB(220, 225, 240)
+			rb.Font = Enum.Font.GothamBold
+			rb.TextSize = 8.5
+			rb.ZIndex = 7
 			Instance.new("UICorner", rb).CornerRadius = UDim.new(0, 4)
 			UI.reactionCounters[mKey][emo] = { count = 0, btn = rb }
 			rb.MouseButton1Click:Connect(function()
 				FN.playClickSound()
 				local ent = UI.reactionCounters[mKey] and UI.reactionCounters[mKey][emo]
-				if ent then ent.count = ent.count + 1 ent.btn.Text = emo .. " " .. tostring(ent.count) ent.btn.TextColor3 = Color3.fromRGB(255, 209, 102) end
+				if ent then
+					ent.count = ent.count + 1
+					ent.btn.Text = emo .. " " .. tostring(ent.count)
+					ent.btn.TextColor3 = Color3.fromRGB(255, 209, 102)
+				end
 				refreshH()
-				if FN.pushToFirebase then FN.pushToFirebase(emo, nil, "#ffd166", "REACT", mKey, "", false) end
+				if FN.pushToFirebase then
+					FN.pushToFirebase(emo, nil, "#ffd166", "REACT", mKey, "", false)
+				end
 			end)
 		end
 
 		local repB = Instance.new("TextButton", reactBar)
-		repB.Size, repB.BackgroundColor3, repB.Text, repB.TextSize, repB.ZIndex = UDim2.new(0, 24, 0, 15), Color3.fromRGB(32, 36, 50), "↩️", 9, 7
+		repB.Size = UDim2.new(0, 24, 0, 15)
+		repB.BackgroundColor3 = Color3.fromRGB(32, 36, 50)
+		repB.Text = "↩️"
+		repB.TextSize = 9
+		repB.ZIndex = 7
 		Instance.new("UICorner", repB).CornerRadius = UDim.new(0, 4)
 		repB.MouseButton1Click:Connect(function()
 			FN.playClickSound()
@@ -947,15 +1585,26 @@ do
 		end)
 
 		local cpyB = Instance.new("TextButton", reactBar)
-		cpyB.Size, cpyB.BackgroundColor3, cpyB.Text, cpyB.TextSize, cpyB.ZIndex = UDim2.new(0, 24, 0, 15), Color3.fromRGB(32, 36, 50), "📋", 9, 7
+		cpyB.Size = UDim2.new(0, 24, 0, 15)
+		cpyB.BackgroundColor3 = Color3.fromRGB(32, 36, 50)
+		cpyB.Text = "📋"
+		cpyB.TextSize = 9
+		cpyB.ZIndex = 7
 		Instance.new("UICorner", cpyB).CornerRadius = UDim.new(0, 4)
 		cpyB.MouseButton1Click:Connect(function()
 			FN.playClickSound()
-			if setclipboard then pcall(function() setclipboard(cleanText) end) FN.showNiceToast("📋 تم نسخ الرسالة!", Color3.fromRGB(100, 210, 255)) end
+			if setclipboard then
+				pcall(function() setclipboard(cleanText) end)
+				FN.showNiceToast("📋 تم نسخ الرسالة!", Color3.fromRGB(100, 210, 255))
+			end
 		end)
 
 		local tapBtn = Instance.new("TextButton", holder)
-		tapBtn.Size, tapBtn.Position, tapBtn.BackgroundTransparency, tapBtn.Text, tapBtn.ZIndex = UDim2.new(1, -26, 0, baseH), UDim2.new(0, 24, 0, 0), 1, "", 4
+		tapBtn.Size = UDim2.new(1, -26, 0, baseH)
+		tapBtn.Position = UDim2.new(0, 24, 0, 0)
+		tapBtn.BackgroundTransparency = 1
+		tapBtn.Text = ""
+		tapBtn.ZIndex = 4
 		tapBtn.MouseButton1Click:Connect(function()
 			FN.playClickSound()
 			STATE.lastTouchTick = tick()
@@ -966,22 +1615,47 @@ do
 		holder.Size = UDim2.new(1, -4, 0, baseH)
 	end
 
-	FN.clearAllChatMessages = function() for _, c in ipairs(messages:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end end
+	FN.clearAllChatMessages = function()
+		for _, c in ipairs(messages:GetChildren()) do
+			if c:IsA("Frame") then c:Destroy() end
+		end
+	end
 
 	local input = Instance.new("TextBox", UI.pageChat)
-	input.Position, input.Size, input.BackgroundColor3, input.TextColor3, input.PlaceholderText, input.ClearTextOnFocus, input.Text, input.Font, input.TextSize, input.ZIndex = UDim2.new(0, 8, 1, -30), UDim2.new(1, -76, 0, 25), Color3.fromRGB(26, 30, 42), Color3.new(1, 1, 1), "اكتب رسالتك أو /ai ...", false, "", Enum.Font.GothamBold, 11, 8
+	input.Position = UDim2.new(0, 8, 1, -30)
+	input.Size = UDim2.new(1, -76, 0, 25)
+	input.BackgroundColor3 = Color3.fromRGB(26, 30, 42)
+	input.TextColor3 = Color3.new(1, 1, 1)
+	input.PlaceholderText = "اكتب رسالتك أو /ai ..."
+	input.ClearTextOnFocus = false
+	input.Text = ""
+	input.Font = Enum.Font.GothamBold
+	input.TextSize = 11
+	input.ZIndex = 8
 	Instance.new("UICorner", input).CornerRadius = UDim.new(0, 8)
 	UI.input = input
 
 	local send = Instance.new("TextButton", UI.pageChat)
-	send.Position, send.Size, send.BackgroundColor3, send.TextColor3, send.Font, send.TextSize, send.Text, send.ZIndex = UDim2.new(1, -64, 1, -30), UDim2.new(0, 44, 0, 25), Color3.fromRGB(0, 180, 216), Color3.new(1, 1, 1), Enum.Font.GothamBold, 11, "إرسال", 12
+	send.Position = UDim2.new(1, -64, 1, -30)
+	send.Size = UDim2.new(0, 44, 0, 25)
+	send.BackgroundColor3 = Color3.fromRGB(0, 180, 216)
+	send.TextColor3 = Color3.new(1, 1, 1)
+	send.Font = Enum.Font.GothamBold
+	send.TextSize = 11
+	send.Text = "إرسال"
+	send.ZIndex = 12
 	Instance.new("UICorner", send).CornerRadius = UDim.new(0, 8)
 	UI.send = send
 end
 do
 	local function makePopupWin(w, h, strokeCol, zIdx)
 		local f = Instance.new("Frame", gui)
-		f.Size, f.AnchorPoint, f.Position, f.BackgroundColor3, f.Visible, f.ZIndex = UDim2.new(0, w, 0, h), Vector2.new(0.5, 0.5), UDim2.new(0.5, 0, 0.5, 0), Color3.fromRGB(18, 20, 28), false, zIdx or 26
+		f.Size = UDim2.new(0, w, 0, h)
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Position = UDim2.new(0.5, 0, 0.5, 0)
+		f.BackgroundColor3 = Color3.fromRGB(18, 20, 28)
+		f.Visible = false
+		f.ZIndex = zIdx or 26
 		Instance.new("UICorner", f).CornerRadius = UDim.new(0, 14)
 		Instance.new("UIStroke", f).Color = strokeCol
 		FN.makeDraggable(f, f)
@@ -991,10 +1665,29 @@ do
 
 	local function addPopupHeader(win, titleTxt, titleCol, zIdx)
 		local lbl = Instance.new("TextLabel", win)
-		lbl.Size, lbl.Position, lbl.BackgroundTransparency, lbl.Text, lbl.TextColor3, lbl.Font, lbl.TextSize, lbl.TextXAlignment, lbl.ZIndex = UDim2.new(1, -40, 0, 28), UDim2.new(0, 12, 0, 4), 1, titleTxt, titleCol, Enum.Font.GothamBold, 12.5, Enum.TextXAlignment.Left, (zIdx or 26) + 1
+		lbl.Size = UDim2.new(1, -40, 0, 28)
+		lbl.Position = UDim2.new(0, 12, 0, 4)
+		lbl.BackgroundTransparency = 1
+		lbl.Text = titleTxt
+		lbl.TextColor3 = titleCol
+		lbl.Font = Enum.Font.GothamBold
+		lbl.TextSize = 12.5
+		lbl.TextXAlignment = Enum.TextXAlignment.Left
+		lbl.ZIndex = (zIdx or 26) + 1
+
 		local cls = Instance.new("TextButton", win)
-		cls.Size, cls.Position, cls.BackgroundTransparency, cls.Text, cls.TextColor3, cls.Font, cls.TextSize, cls.ZIndex = UDim2.new(0, 24, 0, 24), UDim2.new(1, -28, 0, 6), 1, "✕", Color3.fromRGB(255, 107, 107), Enum.Font.GothamBold, 14, (zIdx or 26) + 1
-		cls.MouseButton1Click:Connect(function() FN.playClickSound() win.Visible = false end)
+		cls.Size = UDim2.new(0, 24, 0, 24)
+		cls.Position = UDim2.new(1, -28, 0, 6)
+		cls.BackgroundTransparency = 1
+		cls.Text = "✕"
+		cls.TextColor3 = Color3.fromRGB(255, 107, 107)
+		cls.Font = Enum.Font.GothamBold
+		cls.TextSize = 14
+		cls.ZIndex = (zIdx or 26) + 1
+		cls.MouseButton1Click:Connect(function()
+			FN.playClickSound()
+			win.Visible = false
+		end)
 	end
 	UI.addPopupHeader = addPopupHeader
 
@@ -1003,12 +1696,14 @@ do
 		local sChan = (game.JobId ~= "" and game.JobId) or ("place_" .. tostring(game.PlaceId))
 		task.spawn(function()
 			FN.sendRequest(DB_URL .. "/servers/" .. sChan .. "/extras/" .. tostring(player.UserId) .. ".json?auth=" .. STATE.idToken, "PUT", {
-				aura = STATE.currentMyAura, songId = STATE.activeMySongId, songName = STATE.activeMySongName, time = os.time()
+				aura = STATE.currentMyAura,
+				songId = STATE.activeMySongId,
+				songName = STATE.activeMySongName,
+				time = os.time()
 			})
 		end)
 	end
 
-	-- 18 هالة واقعية وسينمائية خلف الظهر وتحت الأقدام بدون إزعاج النظر
 	local REALISTIC_AURAS = {
 		{ id = "REDBULL", n = "🥤 ريد بول 3D الفخمة", mode = "REDBULL", c1 = Color3.fromRGB(25, 110, 235), c2 = Color3.fromRGB(225, 35, 65) },
 		{ id = "BLACK_HOLE", n = "🕳️ ثقب أسود خلف الظهر", mode = "BACK_HOLE", c1 = Color3.fromRGB(145, 50, 255), c2 = Color3.fromRGB(255, 140, 40) },
@@ -1032,11 +1727,16 @@ do
 
 	local activeAuraConns = {}
 	FN.clearPlayerAuraVisual = function(uidStr)
-		if activeAuraConns[uidStr] then activeAuraConns[uidStr]:Disconnect() activeAuraConns[uidStr] = nil end
+		if activeAuraConns[uidStr] then
+			activeAuraConns[uidStr]:Disconnect()
+			activeAuraConns[uidStr] = nil
+		end
 		local plr = Players:GetPlayerByUserId(tonumber(uidStr))
 		if plr and plr.Character then
 			for _, obj in ipairs(plr.Character:GetDescendants()) do
-				if obj.Name == "2PAC_AURA_OBJ" then obj:Destroy() end
+				if obj.Name == "2PAC_AURA_OBJ" then
+					obj:Destroy()
+				end
 			end
 		end
 	end
@@ -1048,7 +1748,9 @@ do
 		if not auraId or auraId == "NONE" or auraId == "" then return end
 
 		local cfg = nil
-		for _, a in ipairs(REALISTIC_AURAS) do if a.id == auraId then cfg = a break end end
+		for _, a in ipairs(REALISTIC_AURAS) do
+			if a.id == auraId then cfg = a break end
+		end
 		if not cfg then return end
 
 		local char = plr.Character
@@ -1059,52 +1761,105 @@ do
 		folder.Name = "2PAC_AURA_OBJ"
 
 		local light = Instance.new("PointLight", hrp)
-		light.Name, light.Color, light.Range, light.Brightness = "2PAC_AURA_OBJ", cfg.c1, 14, 2.2
+		light.Name = "2PAC_AURA_OBJ"
+		light.Color = cfg.c1
+		light.Range = 14
+		light.Brightness = 2.2
 
 		local parts = {}
 		if cfg.mode == "REDBULL" then
-			-- 3 علب ريد بول ثلاثية الأبعاد فخمة تدور بنعومة حول اللاعب مع ذيول زرقاء وحمراء
 			for i = 1, 3 do
 				local can = Instance.new("Part", folder)
-				can.Size, can.Shape, can.Material, can.Color, can.Anchored, can.CanCollide = Vector3.new(0.55, 1.05, 0.55), Enum.PartType.Cylinder, Enum.Material.SmoothPlastic, (i % 2 == 0) and cfg.c1 or Color3.fromRGB(220, 225, 235), true, false
+				can.Size = Vector3.new(0.55, 1.05, 0.55)
+				can.Shape = Enum.PartType.Cylinder
+				can.Material = Enum.Material.SmoothPlastic
+				can.Color = (i % 2 == 0) and cfg.c1 or Color3.fromRGB(220, 225, 235)
+				can.Anchored = true
+				can.CanCollide = false
+
 				local stripe = Instance.new("Part", can)
-				stripe.Size, stripe.Material, stripe.Color, stripe.Anchored, stripe.CanCollide = Vector3.new(0.58, 0.35, 0.58), Enum.Material.Neon, cfg.c2, true, false
-				local a0, a1 = Instance.new("Attachment", can), Instance.new("Attachment", can)
-				a0.Position, a1.Position = Vector3.new(0.35, 0, 0), Vector3.new(-0.35, 0, 0)
+				stripe.Size = Vector3.new(0.58, 0.35, 0.58)
+				stripe.Material = Enum.Material.Neon
+				stripe.Color = cfg.c2
+				stripe.Anchored = true
+				stripe.CanCollide = false
+
+				local a0 = Instance.new("Attachment", can)
+				a0.Position = Vector3.new(0.35, 0, 0)
+				local a1 = Instance.new("Attachment", can)
+				a1.Position = Vector3.new(-0.35, 0, 0)
+
 				local tr = Instance.new("Trail", can)
-				tr.Attachment0, tr.Attachment1, tr.Color, tr.Lifetime, tr.LightEmission = a0, a1, ColorSequence.new(cfg.c1, cfg.c2), 0.5, 1
+				tr.Attachment0 = a0
+				tr.Attachment1 = a1
+				tr.Color = ColorSequence.new(cfg.c1, cfg.c2)
+				tr.Lifetime = 0.5
+				tr.LightEmission = 1
 				table.insert(parts, { main = can, sub = stripe })
 			end
 		elseif cfg.mode == "BACK_HOLE" then
-			-- ثقب أسود واقعي يتمركز خلف ظهر اللاعب مباشرة بدون إزعاج الكاميرا
 			local core = Instance.new("Part", folder)
-			core.Size, core.Shape, core.Material, core.Color, core.Anchored, core.CanCollide = Vector3.new(0.18, 2.6, 2.6), Enum.PartType.Cylinder, Enum.Material.Neon, Color3.fromRGB(8, 8, 12), true, false
+			core.Size = Vector3.new(0.18, 2.6, 2.6)
+			core.Shape = Enum.PartType.Cylinder
+			core.Material = Enum.Material.Neon
+			core.Color = Color3.fromRGB(8, 8, 12)
+			core.Anchored = true
+			core.CanCollide = false
+
 			local ring = Instance.new("Part", folder)
-			ring.Size, ring.Shape, ring.Material, ring.Color, ring.Transparency, ring.Anchored, ring.CanCollide = Vector3.new(0.1, 3.2, 3.2), Enum.PartType.Cylinder, Enum.Material.Neon, cfg.c1, 0.25, true, false
+			ring.Size = Vector3.new(0.1, 3.2, 3.2)
+			ring.Shape = Enum.PartType.Cylinder
+			ring.Material = Enum.Material.Neon
+			ring.Color = cfg.c1
+			ring.Transparency = 0.25
+			ring.Anchored = true
+			ring.CanCollide = false
+
 			local pe = Instance.new("ParticleEmitter", core)
-			pe.Color, pe.Size, pe.Rate, pe.Lifetime, pe.Speed = ColorSequence.new(cfg.c1, cfg.c2), NumberSequence.new(0.22, 0), 22, NumberRange.new(0.6, 1.1), NumberRange.new(-3.5, -1.5)
+			pe.Color = ColorSequence.new(cfg.c1, cfg.c2)
+			pe.Size = NumberSequence.new(0.22, 0)
+			pe.Rate = 22
+			pe.Lifetime = NumberRange.new(0.6, 1.1)
+			pe.Speed = NumberRange.new(-3.5, -1.5)
 			table.insert(parts, { core = core, ring = ring })
 		elseif cfg.mode == "WINGS" then
-			-- أجنحة واقعية خلف الكتفين بدون حجب الشاشة
 			for side = -1, 1, 2 do
 				local wing = Instance.new("Part", folder)
-				wing.Size, wing.Material, wing.Color, wing.Transparency, wing.Anchored, wing.CanCollide = Vector3.new(0.15, 2.3, 1.4), Enum.Material.Neon, cfg.c1, 0.2, true, false
+				wing.Size = Vector3.new(0.15, 2.3, 1.4)
+				wing.Material = Enum.Material.Neon
+				wing.Color = cfg.c1
+				wing.Transparency = 0.2
+				wing.Anchored = true
+				wing.CanCollide = false
 				table.insert(parts, { wing = wing, side = side })
 			end
 		elseif cfg.mode == "GROUND" or cfg.mode == "RAINBOW" then
-			-- ختم/حلقة أرضية مسطحة تحت أقدام اللاعب تماماً (صفر إزعاج بصري)
 			local disc = Instance.new("Part", folder)
-			disc.Size, disc.Shape, disc.Material, disc.Color, disc.Transparency, disc.Anchored, disc.CanCollide = Vector3.new(0.08, 4.6, 4.6), Enum.PartType.Cylinder, Enum.Material.Neon, cfg.c1, 0.35, true, false
+			disc.Size = Vector3.new(0.08, 4.6, 4.6)
+			disc.Shape = Enum.PartType.Cylinder
+			disc.Material = Enum.Material.Neon
+			disc.Color = cfg.c1
+			disc.Transparency = 0.35
+			disc.Anchored = true
+			disc.CanCollide = false
 			table.insert(parts, { disc = disc })
 		else
-			-- هالة جسدية ناعمة وخفيفة حول الجذع
 			local pe = Instance.new("ParticleEmitter", hrp)
-			pe.Name, pe.Color, pe.Size, pe.Rate, pe.Lifetime, pe.Speed, pe.LightEmission = "2PAC_AURA_OBJ", ColorSequence.new(cfg.c1, cfg.c2), NumberSequence.new(0.3, 0), 20, NumberRange.new(0.9, 1.5), NumberRange.new(1.5, 3), 1
+			pe.Name = "2PAC_AURA_OBJ"
+			pe.Color = ColorSequence.new(cfg.c1, cfg.c2)
+			pe.Size = NumberSequence.new(0.3, 0)
+			pe.Rate = 20
+			pe.Lifetime = NumberRange.new(0.9, 1.5)
+			pe.Speed = NumberRange.new(1.5, 3)
+			pe.LightEmission = 1
 		end
 
 		local ang = 0
 		activeAuraConns[uidStr] = RunService.Heartbeat:Connect(function(dt)
-			if not hrp or not hrp.Parent or not folder.Parent then FN.clearPlayerAuraVisual(uidStr) return end
+			if not hrp or not hrp.Parent or not folder.Parent then
+				FN.clearPlayerAuraVisual(uidStr)
+				return
+			end
 			ang = ang + (dt * 2.6)
 			local cf = hrp.CFrame
 			if cfg.mode == "REDBULL" then
@@ -1126,7 +1881,8 @@ do
 			elseif (cfg.mode == "GROUND" or cfg.mode == "RAINBOW") and parts[1] then
 				if cfg.mode == "RAINBOW" then
 					local rc = Color3.fromHSV((tick() * 0.35) % 1, 0.85, 1)
-					parts[1].disc.Color, light.Color = rc, rc
+					parts[1].disc.Color = rc
+					light.Color = rc
 				end
 				parts[1].disc.CFrame = CFrame.new(cf.Position - Vector3.new(0, 2.85, 0)) * CFrame.Angles(0, ang, math.rad(90))
 			end
@@ -1135,26 +1891,47 @@ do
 
 	player.CharacterAdded:Connect(function()
 		task.wait(1)
-		if STATE.currentMyAura ~= "NONE" then FN.applyPlayerAuraVisual(player, STATE.currentMyAura) end
+		if STATE.currentMyAura ~= "NONE" then
+			FN.applyPlayerAuraVisual(player, STATE.currentMyAura)
+		end
 	end)
 
 	local aurasWin = makePopupWin(320, 275, Color3.fromRGB(160, 100, 255), 26)
 	UI.aurasWin = aurasWin
 	addPopupHeader(aurasWin, "✨ الهالات الواقعية (18 هالة)", Color3.new(1, 1, 1), 26)
+
 	local awList = Instance.new("ScrollingFrame", aurasWin)
-	awList.Position, awList.Size, awList.BackgroundTransparency, awList.BorderSizePixel, awList.ScrollBarThickness, awList.ZIndex = UDim2.new(0, 10, 0, 36), UDim2.new(1, -20, 1, -42), 1, 0, 3, 27
+	awList.Position = UDim2.new(0, 10, 0, 36)
+	awList.Size = UDim2.new(1, -20, 1, -42)
+	awList.BackgroundTransparency = 1
+	awList.BorderSizePixel = 0
+	awList.ScrollBarThickness = 3
+	awList.ZIndex = 27
+
 	local awLayout = Instance.new("UIListLayout", awList)
 	awLayout.Padding = UDim.new(0, 4)
-	awLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() awList.CanvasSize = UDim2.new(0, 0, 0, awLayout.AbsoluteContentSize.Y + 8) end)
+	awLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		awList.CanvasSize = UDim2.new(0, 0, 0, awLayout.AbsoluteContentSize.Y + 8)
+	end)
 
 	for _, au in ipairs(REALISTIC_AURAS) do
 		local b = Instance.new("TextButton", awList)
-		b.Size, b.BackgroundColor3, b.Text, b.TextColor3, b.Font, b.TextSize, b.TextXAlignment, b.ZIndex = UDim2.new(1, -4, 0, 28), Color3.fromRGB(28, 32, 44), "  " .. au.n, au.c1, Enum.Font.GothamBold, 11.5, Enum.TextXAlignment.Left, 28
+		b.Size = UDim2.new(1, -4, 0, 28)
+		b.BackgroundColor3 = Color3.fromRGB(28, 32, 44)
+		b.Text = "  " .. au.n
+		b.TextColor3 = au.c1
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 11.5
+		b.TextXAlignment = Enum.TextXAlignment.Left
+		b.ZIndex = 28
 		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
 		b.MouseButton1Click:Connect(function()
 			FN.playClickSound()
 			STATE.currentMyAura = (STATE.currentMyAura == au.id) and "NONE" or au.id
-			if STATE.currentMyAura ~= "NONE" then STATE.dailyAuraUsed = true if FN.refreshQuestsUI then FN.refreshQuestsUI() end end
+			if STATE.currentMyAura ~= "NONE" then
+				STATE.dailyAuraUsed = true
+				if FN.refreshQuestsUI then FN.refreshQuestsUI() end
+			end
 			FN.applyPlayerAuraVisual(player, STATE.currentMyAura)
 			FN.syncMyExtrasToFirebase()
 			FN.showNiceToast(STATE.currentMyAura == "NONE" and "✨ تم إطفاء الهالة" or ("✨ شغّلت: " .. au.n), au.c1)
@@ -1167,50 +1944,104 @@ do
 	UI.addPopupHeader(msqWin, "🎵 MSQ • مشغل وبحث الأغاني العالمي", Color3.fromRGB(255, 209, 102), 26)
 
 	local mySound = Instance.new("Sound", SoundService)
-	mySound.Name, mySound.Looped, mySound.Volume = "2PAC_MSQ_MAIN", true, 1.5
+	mySound.Name = "2PAC_MSQ_MAIN"
+	mySound.Looped = true
+	mySound.Volume = 1.5
 
-	-- تبويبات MSQ الثلاثة: مكتبتي | دوّر | الصوت
 	local tabBar = Instance.new("Frame", msqWin)
-	tabBar.Position, tabBar.Size, tabBar.BackgroundTransparency, tabBar.ZIndex = UDim2.new(0, 12, 0, 34), UDim2.new(1, -24, 0, 24), 1, 27
+	tabBar.Position = UDim2.new(0, 12, 0, 34)
+	tabBar.Size = UDim2.new(1, -24, 0, 24)
+	tabBar.BackgroundTransparency = 1
+	tabBar.ZIndex = 27
+
 	local tLay = Instance.new("UIListLayout", tabBar)
-	tLay.FillDirection, tLay.Padding, tLay.HorizontalAlignment = Enum.FillDirection.Horizontal, UDim.new(0, 6), Enum.HorizontalAlignment.Center
+	tLay.FillDirection = Enum.FillDirection.Horizontal
+	tLay.Padding = UDim.new(0, 6)
+	tLay.HorizontalAlignment = Enum.HorizontalAlignment.Center
 
 	local function makeMsqTab(txt, act)
 		local b = Instance.new("TextButton", tabBar)
 		b.Size = UDim2.new(0.315, 0, 1, 0)
 		b.BackgroundColor3 = act and Color3.fromRGB(255, 209, 102) or Color3.fromRGB(32, 35, 48)
-		b.Text, b.TextColor3, b.Font, b.TextSize, b.ZIndex = txt, act and Color3.fromRGB(18, 20, 28) or Color3.new(1, 1, 1), Enum.Font.GothamBold, 10.5, 28
+		b.Text = txt
+		b.TextColor3 = act and Color3.fromRGB(18, 20, 28) or Color3.new(1, 1, 1)
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 10.5
+		b.ZIndex = 28
 		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
 		return b
 	end
-	local tLibBtn, tSearchBtn, tSfxBtn = makeMsqTab("مكتبتي", false), makeMsqTab("دوّر", true), makeMsqTab("الصوت", false)
+	local tLibBtn = makeMsqTab("مكتبتي", false)
+	local tSearchBtn = makeMsqTab("دوّر", true)
+	local tSfxBtn = makeMsqTab("الصوت", false)
 
 	local sBox = Instance.new("TextBox", msqWin)
-	sBox.Position, sBox.Size, sBox.BackgroundColor3, sBox.TextColor3, sBox.PlaceholderText, sBox.Text, sBox.Font, sBox.TextSize, sBox.ZIndex = UDim2.new(0, 12, 0, 64), UDim2.new(1, -78, 0, 26), Color3.fromRGB(28, 31, 44), Color3.new(1, 1, 1), "ابحث (on the floor) أو ID...", "", Enum.Font.Gotham, 11, 28
+	sBox.Position = UDim2.new(0, 12, 0, 64)
+	sBox.Size = UDim2.new(1, -78, 0, 26)
+	sBox.BackgroundColor3 = Color3.fromRGB(28, 31, 44)
+	sBox.TextColor3 = Color3.new(1, 1, 1)
+	sBox.PlaceholderText = "ابحث (on the floor) أو ID..."
+	sBox.Text = ""
+	sBox.Font = Enum.Font.Gotham
+	sBox.TextSize = 11
+	sBox.ZIndex = 28
 	Instance.new("UICorner", sBox).CornerRadius = UDim.new(0, 7)
 	Instance.new("UIPadding", sBox).PaddingLeft = UDim.new(0, 8)
 
 	local sBtn = Instance.new("TextButton", msqWin)
-	sBtn.Position, sBtn.Size, sBtn.BackgroundColor3, sBtn.Text, sBtn.TextColor3, sBtn.Font, sBtn.TextSize, sBtn.ZIndex = UDim2.new(1, -60, 0, 64), UDim2.new(0, 48, 0, 26), Color3.fromRGB(255, 209, 102), "دوّر", Color3.fromRGB(18, 20, 28), Enum.Font.GothamBold, 11, 28
+	sBtn.Position = UDim2.new(1, -60, 0, 64)
+	sBtn.Size = UDim2.new(0, 48, 0, 26)
+	sBtn.BackgroundColor3 = Color3.fromRGB(255, 209, 102)
+	sBtn.Text = "دوّر"
+	sBtn.TextColor3 = Color3.fromRGB(18, 20, 28)
+	sBtn.Font = Enum.Font.GothamBold
+	sBtn.TextSize = 11
+	sBtn.ZIndex = 28
 	Instance.new("UICorner", sBtn).CornerRadius = UDim.new(0, 7)
 
 	local msqList = Instance.new("ScrollingFrame", msqWin)
-	msqList.Position, msqList.Size, msqList.BackgroundTransparency, msqList.BorderSizePixel, msqList.ScrollBarThickness, msqList.ZIndex = UDim2.new(0, 12, 0, 96), UDim2.new(1, -24, 1, -168), 1, 0, 3, 27
+	msqList.Position = UDim2.new(0, 12, 0, 96)
+	msqList.Size = UDim2.new(1, -24, 1, -168)
+	msqList.BackgroundTransparency = 1
+	msqList.BorderSizePixel = 0
+	msqList.ScrollBarThickness = 3
+	msqList.ZIndex = 27
+
 	local mLay = Instance.new("UIListLayout", msqList)
 	mLay.Padding = UDim.new(0, 5)
-	mLay:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() msqList.CanvasSize = UDim2.new(0, 0, 0, mLay.AbsoluteContentSize.Y + 8) end)
+	mLay:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		msqList.CanvasSize = UDim2.new(0, 0, 0, mLay.AbsoluteContentSize.Y + 8)
+	end)
 
-	-- المشغّل السفلي الكامل (-10 / +10 / تشغيل / الوقت / VOL)
 	local pDeck = Instance.new("Frame", msqWin)
-	pDeck.Position, pDeck.Size, pDeck.BackgroundColor3, pDeck.ZIndex = UDim2.new(0, 12, 1, -66), UDim2.new(1, -24, 0, 58), Color3.fromRGB(24, 27, 38), 28
+	pDeck.Position = UDim2.new(0, 12, 1, -66)
+	pDeck.Size = UDim2.new(1, -24, 0, 58)
+	pDeck.BackgroundColor3 = Color3.fromRGB(24, 27, 38)
+	pDeck.ZIndex = 28
 	Instance.new("UICorner", pDeck).CornerRadius = UDim.new(0, 9)
 	Instance.new("UIStroke", pDeck).Color = Color3.fromRGB(140, 90, 220)
 
 	local nowTitleLbl = Instance.new("TextLabel", pDeck)
-	nowTitleLbl.Position, nowTitleLbl.Size, nowTitleLbl.BackgroundTransparency, nowTitleLbl.Text, nowTitleLbl.TextColor3, nowTitleLbl.Font, nowTitleLbl.TextSize, nowTitleLbl.TextXAlignment, nowTitleLbl.TextTruncate, nowTitleLbl.ZIndex = UDim2.new(0, 8, 0, 2), UDim2.new(1, -76, 0, 15), 1, "ماكو شي شغّال", Color3.new(1, 1, 1), Enum.Font.GothamBold, 10, Enum.TextXAlignment.Left, Enum.TextTruncate.AtEnd, 29
+	nowTitleLbl.Position = UDim2.new(0, 8, 0, 2)
+	nowTitleLbl.Size = UDim2.new(1, -76, 0, 15)
+	nowTitleLbl.BackgroundTransparency = 1
+	nowTitleLbl.Text = "ماكو شي شغّال"
+	nowTitleLbl.TextColor3 = Color3.new(1, 1, 1)
+	nowTitleLbl.Font = Enum.Font.GothamBold
+	nowTitleLbl.TextSize = 10
+	nowTitleLbl.TextXAlignment = Enum.TextXAlignment.Left
+	nowTitleLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	nowTitleLbl.ZIndex = 29
 
 	local muteOthersBtn = Instance.new("TextButton", pDeck)
-	muteOthersBtn.Position, muteOthersBtn.Size, muteOthersBtn.BackgroundColor3, muteOthersBtn.Text, muteOthersBtn.TextColor3, muteOthersBtn.Font, muteOthersBtn.TextSize, muteOthersBtn.ZIndex = UDim2.new(1, -66, 0, 2), UDim2.new(0, 60, 0, 15), Color3.fromRGB(38, 42, 58), "🔊 الكل", Color3.fromRGB(6, 214, 160), Enum.Font.GothamBold, 8.5, 29
+	muteOthersBtn.Position = UDim2.new(1, -66, 0, 2)
+	muteOthersBtn.Size = UDim2.new(0, 60, 0, 15)
+	muteOthersBtn.BackgroundColor3 = Color3.fromRGB(38, 42, 58)
+	muteOthersBtn.Text = "🔊 الكل"
+	muteOthersBtn.TextColor3 = Color3.fromRGB(6, 214, 160)
+	muteOthersBtn.Font = Enum.Font.GothamBold
+	muteOthersBtn.TextSize = 8.5
+	muteOthersBtn.ZIndex = 29
 	Instance.new("UICorner", muteOthersBtn).CornerRadius = UDim.new(0, 4)
 	muteOthersBtn.MouseButton1Click:Connect(function()
 		FN.playClickSound()
@@ -1220,11 +2051,25 @@ do
 	end)
 
 	local timeLbl = Instance.new("TextLabel", pDeck)
-	timeLbl.Position, timeLbl.Size, timeLbl.BackgroundTransparency, timeLbl.Text, timeLbl.TextColor3, timeLbl.Font, timeLbl.TextSize, timeLbl.ZIndex = UDim2.new(0, 8, 0, 17), UDim2.new(1, -16, 0, 11), 1, "00:00 / 00:00", Color3.fromRGB(165, 175, 195), Enum.Font.Gotham, 8.5, 29
+	timeLbl.Position = UDim2.new(0, 8, 0, 17)
+	timeLbl.Size = UDim2.new(1, -16, 0, 11)
+	timeLbl.BackgroundTransparency = 1
+	timeLbl.Text = "00:00 / 00:00"
+	timeLbl.TextColor3 = Color3.fromRGB(165, 175, 195)
+	timeLbl.Font = Enum.Font.Gotham
+	timeLbl.TextSize = 8.5
+	timeLbl.ZIndex = 29
 
 	local function makeDeckBtn(xOff, w, txt, bg, col)
 		local b = Instance.new("TextButton", pDeck)
-		b.Position, b.Size, b.BackgroundColor3, b.Text, b.TextColor3, b.Font, b.TextSize, b.ZIndex = UDim2.new(0.5, xOff, 0, 30), UDim2.new(0, w, 0, 22), bg, txt, col or Color3.new(1, 1, 1), Enum.Font.GothamBold, 9.5, 29
+		b.Position = UDim2.new(0.5, xOff, 0, 30)
+		b.Size = UDim2.new(0, w, 0, 22)
+		b.BackgroundColor3 = bg
+		b.Text = txt
+		b.TextColor3 = col or Color3.new(1, 1, 1)
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 9.5
+		b.ZIndex = 29
 		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
 		return b
 	end
@@ -1233,23 +2078,33 @@ do
 	local fwd10Btn = makeDeckBtn(14, 32, "+10", Color3.fromRGB(36, 40, 56))
 	local volBtn = makeDeckBtn(52, 42, "VOL+", Color3.fromRGB(36, 40, 56), Color3.fromRGB(100, 210, 255))
 
-	back10Btn.MouseButton1Click:Connect(function() if mySound.IsLoaded then mySound.TimePosition = math.max(0, mySound.TimePosition - 10) end end)
-	fwd10Btn.MouseButton1Click:Connect(function() if mySound.IsLoaded then mySound.TimePosition = math.min(mySound.TimeLength, mySound.TimePosition + 10) end end)
+	back10Btn.MouseButton1Click:Connect(function()
+		if mySound.IsLoaded then mySound.TimePosition = math.max(0, mySound.TimePosition - 10) end
+	end)
+	fwd10Btn.MouseButton1Click:Connect(function()
+		if mySound.IsLoaded then mySound.TimePosition = math.min(mySound.TimeLength, mySound.TimePosition + 10) end
+	end)
 	volBtn.MouseButton1Click:Connect(function()
 		mySound.Volume = (mySound.Volume >= 3) and 0.8 or (mySound.Volume + 0.7)
 		FN.showNiceToast("🔊 مستوى الصوت: " .. tostring(math.floor(mySound.Volume * 50)) .. "%", Color3.fromRGB(100, 210, 255))
 	end)
 	playPauseBtn.MouseButton1Click:Connect(function()
 		FN.playClickSound()
-		if mySound.IsPlaying then mySound:Pause() playPauseBtn.Text = "تشغيل"
-		elseif mySound.SoundId ~= "" then mySound:Resume() playPauseBtn.Text = "إيقاف" end
+		if mySound.IsPlaying then
+			mySound:Pause()
+			playPauseBtn.Text = "تشغيل"
+		elseif mySound.SoundId ~= "" then
+			mySound:Resume()
+			playPauseBtn.Text = "إيقاف"
+		end
 	end)
 
 	task.spawn(function()
 		while gui and gui.Parent do
 			task.wait(0.8)
 			if mySound.IsPlaying and mySound.TimeLength > 0 then
-				local cur, tot = math.floor(mySound.TimePosition), math.floor(mySound.TimeLength)
+				local cur = math.floor(mySound.TimePosition)
+				local tot = math.floor(mySound.TimeLength)
 				timeLbl.Text = string.format("%02d:%02d / %02d:%02d", math.floor(cur / 60), cur % 60, math.floor(tot / 60), tot % 60)
 			end
 		end
@@ -1259,7 +2114,8 @@ do
 		local cid = tostring(trackId):gsub("%D", "")
 		if cid == "" then return end
 		mySound:Stop()
-		STATE.activeMySongId, STATE.activeMySongName = cid, tostring(trackTitle)
+		STATE.activeMySongId = cid
+		STATE.activeMySongName = tostring(trackTitle)
 		mySound.SoundId = "rbxassetid://" .. cid
 		mySound.TimePosition = 0
 		mySound:Play()
@@ -1281,34 +2137,75 @@ do
 
 	local function renderMsqCard(trackId, trackTitle, artistSub)
 		local card = Instance.new("Frame", msqList)
-		card.Size, card.BackgroundColor3, card.ZIndex = UDim2.new(1, -4, 0, 44), Color3.fromRGB(26, 29, 40), 28
+		card.Size = UDim2.new(1, -4, 0, 44)
+		card.BackgroundColor3 = Color3.fromRGB(26, 29, 40)
+		card.ZIndex = 28
 		Instance.new("UICorner", card).CornerRadius = UDim.new(0, 8)
 
 		local art = Instance.new("ImageLabel", card)
-		art.Size, art.Position, art.BackgroundColor3, art.Image, art.ZIndex = UDim2.new(0, 34, 0, 34), UDim2.new(0, 5, 0.5, -17), Color3.fromRGB(16, 18, 26), "rbxthumb://type=Asset&id=" .. tostring(trackId) .. "&w=150&h=150", 29
+		art.Size = UDim2.new(0, 34, 0, 34)
+		art.Position = UDim2.new(0, 5, 0.5, -17)
+		art.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
+		art.Image = "rbxthumb://type=Asset&id=" .. tostring(trackId) .. "&w=150&h=150"
+		art.ZIndex = 29
 		Instance.new("UICorner", art).CornerRadius = UDim.new(0, 6)
 
 		local tL = Instance.new("TextLabel", card)
-		tL.Position, tL.Size, tL.BackgroundTransparency, tL.Text, tL.TextColor3, tL.Font, tL.TextSize, tL.TextXAlignment, tL.TextTruncate, tL.ZIndex = UDim2.new(0, 44, 0, 4), UDim2.new(1, -138, 0, 17), 1, trackTitle, Color3.new(1, 1, 1), Enum.Font.GothamBold, 10.5, Enum.TextXAlignment.Left, Enum.TextTruncate.AtEnd, 29
+		tL.Position = UDim2.new(0, 44, 0, 4)
+		tL.Size = UDim2.new(1, -138, 0, 17)
+		tL.BackgroundTransparency = 1
+		tL.Text = trackTitle
+		tL.TextColor3 = Color3.new(1, 1, 1)
+		tL.Font = Enum.Font.GothamBold
+		tL.TextSize = 10.5
+		tL.TextXAlignment = Enum.TextXAlignment.Left
+		tL.TextTruncate = Enum.TextTruncate.AtEnd
+		tL.ZIndex = 29
 
 		local aL = Instance.new("TextLabel", card)
-		aL.Position, aL.Size, aL.BackgroundTransparency, aL.Text, aL.TextColor3, aL.Font, aL.TextSize, aL.TextXAlignment, aL.ZIndex = UDim2.new(0, 44, 0, 22), UDim2.new(1, -138, 0, 15), 1, artistSub or "Audio Track", Color3.fromRGB(155, 165, 185), Enum.Font.Gotham, 9, Enum.TextXAlignment.Left, 29
+		aL.Position = UDim2.new(0, 44, 0, 22)
+		aL.Size = UDim2.new(1, -138, 0, 15)
+		aL.BackgroundTransparency = 1
+		aL.Text = artistSub or "Audio Track"
+		aL.TextColor3 = Color3.fromRGB(155, 165, 185)
+		aL.Font = Enum.Font.Gotham
+		aL.TextSize = 9
+		aL.TextXAlignment = Enum.TextXAlignment.Left
+		aL.ZIndex = 29
 
 		local dlB = Instance.new("TextButton", card)
-		dlB.Position, dlB.Size, dlB.BackgroundColor3, dlB.Text, dlB.TextColor3, dlB.Font, dlB.TextSize, dlB.ZIndex = UDim2.new(1, -88, 0.5, -11), UDim2.new(0, 38, 0, 22), Color3.fromRGB(40, 46, 64), "نزّل", Color3.new(1, 1, 1), Enum.Font.GothamBold, 9.5, 29
+		dlB.Position = UDim2.new(1, -88, 0.5, -11)
+		dlB.Size = UDim2.new(0, 38, 0, 22)
+		dlB.BackgroundColor3 = Color3.fromRGB(40, 46, 64)
+		dlB.Text = "نزّل"
+		dlB.TextColor3 = Color3.new(1, 1, 1)
+		dlB.Font = Enum.Font.GothamBold
+		dlB.TextSize = 9.5
+		dlB.ZIndex = 29
 		Instance.new("UICorner", dlB).CornerRadius = UDim.new(0, 6)
 		dlB.MouseButton1Click:Connect(function()
 			FN.playClickSound()
 			STATE.savedTracks[tostring(trackId)] = { id = tostring(trackId), title = trackTitle, artist = artistSub }
 			FN.saveLocalSettings()
-			dlB.Text, dlB.BackgroundColor3 = "تم ✅", Color3.fromRGB(6, 214, 160)
+			dlB.Text = "تم ✅"
+			dlB.BackgroundColor3 = Color3.fromRGB(6, 214, 160)
 			FN.showNiceToast("📥 انحفظت الأغنية في مكتبتك!", Color3.fromRGB(6, 214, 160))
 		end)
 
 		local plB = Instance.new("TextButton", card)
-		plB.Position, plB.Size, plB.BackgroundColor3, plB.Text, plB.TextColor3, plB.Font, plB.TextSize, plB.ZIndex = UDim2.new(1, -46, 0.5, -11), UDim2.new(0, 40, 0, 22), Color3.fromRGB(255, 209, 102), "شغّل", Color3.fromRGB(18, 20, 28), Enum.Font.GothamBold, 9.5, 29
+		plB.Position = UDim2.new(1, -46, 0.5, -11)
+		plB.Size = UDim2.new(0, 40, 0, 22)
+		plB.BackgroundColor3 = Color3.fromRGB(255, 209, 102)
+		plB.Text = "شغّل"
+		plB.TextColor3 = Color3.fromRGB(18, 20, 28)
+		plB.Font = Enum.Font.GothamBold
+		plB.TextSize = 9.5
+		plB.ZIndex = 29
 		Instance.new("UICorner", plB).CornerRadius = UDim.new(0, 6)
-		plB.MouseButton1Click:Connect(function() FN.playClickSound() playMsqTrack(trackId, trackTitle) end)
+		plB.MouseButton1Click:Connect(function()
+			FN.playClickSound()
+			playMsqTrack(trackId, trackTitle)
+		end)
 	end
 
 	local function switchMsqTab(mode)
@@ -1318,11 +2215,17 @@ do
 		tSearchBtn.TextColor3 = (mode == "SEARCH") and Color3.fromRGB(18, 20, 28) or Color3.new(1, 1, 1)
 		tSfxBtn.BackgroundColor3 = (mode == "SFX") and Color3.fromRGB(255, 209, 102) or Color3.fromRGB(32, 35, 48)
 		tSfxBtn.TextColor3 = (mode == "SFX") and Color3.fromRGB(18, 20, 28) or Color3.new(1, 1, 1)
-		for _, c in ipairs(msqList:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+		for _, c in ipairs(msqList:GetChildren()) do
+			if c:IsA("Frame") then c:Destroy() end
+		end
 		if mode == "LIB" then
 			for _, tr in pairs(STATE.savedTracks) do renderMsqCard(tr.id, tr.title, tr.artist) end
 		elseif mode == "SFX" then
-			for _, sf in ipairs({ { id = "1837849285", title = "👏 تصفيق حار", artist = "مؤثر صوتي" }, { id = "9125402735", title = "🚨 إنذار خطير", artist = "مؤثر صوتي" }, { id = "6026984224", title = "🎉 صوت احتفال وفوز", artist = "مؤثر صوتي" } }) do
+			for _, sf in ipairs({
+				{ id = "1837849285", title = "👏 تصفيق حار", artist = "مؤثر صوتي" },
+				{ id = "9125402735", title = "🚨 إنذار خطير", artist = "مؤثر صوتي" },
+				{ id = "6026984224", title = "🎉 صوت احتفال وفوز", artist = "مؤثر صوتي" }
+			}) do
 				renderMsqCard(sf.id, sf.title, sf.artist)
 			end
 		else
@@ -1338,11 +2241,18 @@ do
 		local q = tostring(sBox.Text or "")
 		if q:gsub("%s", "") == "" then switchMsqTab("SEARCH") return end
 		local directId = q:gsub("%D", "")
-		if #directId >= 6 and directId == q:gsub("%s", "") then playMsqTrack(directId, "Audio #" .. directId) return end
-		for _, c in ipairs(msqList:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+		if #directId >= 6 and directId == q:gsub("%s", "") then
+			playMsqTrack(directId, "Audio #" .. directId)
+			return
+		end
+		for _, c in ipairs(msqList:GetChildren()) do
+			if c:IsA("Frame") then c:Destroy() end
+		end
 		local ql = string.lower(q)
 		for _, tr in ipairs(CATALOG_TRACKS) do
-			if string.find(string.lower(tr.title), ql, 1, true) then renderMsqCard(tr.id, tr.title, tr.artist) end
+			if string.find(string.lower(tr.title), ql, 1, true) then
+				renderMsqCard(tr.id, tr.title, tr.artist)
+			end
 		end
 		task.spawn(function()
 			local u = "https://search." .. "roproxy" .. ".com/catalog/json?CatalogContext=2&Category=9&Keyword=" .. HttpService:UrlEncode(q) .. "&ResultsPerPage=15"
@@ -1351,7 +2261,9 @@ do
 				local dOk, data = pcall(function() return HttpService:JSONDecode(raw) end)
 				if dOk and type(data) == "table" then
 					for _, it in ipairs(data) do
-						if it.AssetId and it.Name then renderMsqCard(tostring(it.AssetId), tostring(it.Name), tostring(it.Creator or "Roblox Audio")) end
+						if it.AssetId and it.Name then
+							renderMsqCard(tostring(it.AssetId), tostring(it.Name), tostring(it.Creator or "Roblox Audio"))
+						end
 					end
 				end
 			end
@@ -1365,17 +2277,31 @@ do
 	local msgsWindow = UI.makePopupWin(300, 260, Color3.fromRGB(140, 90, 220), 20)
 	UI.msgsWindow = msgsWindow
 	UI.addPopupHeader(msgsWindow, "📩 الرسائل الخاصة", Color3.new(1, 1, 1), 20)
+
 	local mwList = Instance.new("ScrollingFrame", msgsWindow)
-	mwList.Position, mwList.Size, mwList.BackgroundTransparency, mwList.BorderSizePixel, mwList.ScrollBarThickness, mwList.ZIndex = UDim2.new(0, 10, 0, 36), UDim2.new(1, -20, 1, -42), 1, 0, 3, 21
+	mwList.Position = UDim2.new(0, 10, 0, 36)
+	mwList.Size = UDim2.new(1, -20, 1, -42)
+	mwList.BackgroundTransparency = 1
+	mwList.BorderSizePixel = 0
+	mwList.ScrollBarThickness = 3
+	mwList.ZIndex = 21
 	Instance.new("UIListLayout", mwList).Padding = UDim.new(0, 4)
 
 	FN.renderMessagesWindowList = function()
-		for _, c in ipairs(mwList:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
+		for _, c in ipairs(mwList:GetChildren()) do
+			if c:IsA("TextButton") then c:Destroy() end
+		end
 		for _, p in ipairs(Players:GetPlayers()) do
 			if p ~= player then
 				local b = Instance.new("TextButton", mwList)
-				b.Size, b.BackgroundColor3, b.Text, b.TextColor3, b.Font, b.TextSize, b.ZIndex = UDim2.new(1, -4, 0, 30), Color3.fromRGB(28, 32, 44), "  🔒 " .. p.DisplayName .. " (@" .. p.Name .. ")", Color3.new(1, 1, 1), Enum.Font.GothamBold, 11, 22
+				b.Size = UDim2.new(1, -4, 0, 30)
+				b.BackgroundColor3 = Color3.fromRGB(28, 32, 44)
+				b.Text = "  🔒 " .. p.DisplayName .. " (@" .. p.Name .. ")"
+				b.TextColor3 = Color3.new(1, 1, 1)
+				b.Font = Enum.Font.GothamBold
+				b.TextSize = 11
 				b.TextXAlignment = Enum.TextXAlignment.Left
+				b.ZIndex = 22
 				Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
 				b.MouseButton1Click:Connect(function()
 					FN.playClickSound()
@@ -1390,27 +2316,56 @@ do
 	local globalJoinWin = UI.makePopupWin(305, 240, Color3.fromRGB(6, 214, 160), 22)
 	UI.globalJoinWin = globalJoinWin
 	UI.addPopupHeader(globalJoinWin, "🌍 اللاعبين المتصلين عالمياً", Color3.fromRGB(6, 214, 160), 22)
+
 	local gjList = Instance.new("ScrollingFrame", globalJoinWin)
-	gjList.Position, gjList.Size, gjList.BackgroundTransparency, gjList.BorderSizePixel, gjList.ScrollBarThickness, gjList.ZIndex = UDim2.new(0, 10, 0, 36), UDim2.new(1, -20, 1, -42), 1, 0, 3, 23
+	gjList.Position = UDim2.new(0, 10, 0, 36)
+	gjList.Size = UDim2.new(1, -20, 1, -42)
+	gjList.BackgroundTransparency = 1
+	gjList.BorderSizePixel = 0
+	gjList.ScrollBarThickness = 3
+	gjList.ZIndex = 23
 	Instance.new("UIListLayout", gjList).Padding = UDim.new(0, 5)
 
 	FN.renderGlobalJoinList = function()
-		for _, c in ipairs(gjList:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+		for _, c in ipairs(gjList:GetChildren()) do
+			if c:IsA("Frame") then c:Destroy() end
+		end
 		for uid, uInfo in pairs(STATE.globalUsersCache) do
 			if uid ~= tostring(player.UserId) then
 				local row = Instance.new("Frame", gjList)
-				row.Size, row.BackgroundColor3, row.ZIndex = UDim2.new(1, -4, 0, 30), Color3.fromRGB(28, 32, 44), 24
+				row.Size = UDim2.new(1, -4, 0, 30)
+				row.BackgroundColor3 = Color3.fromRGB(28, 32, 44)
+				row.ZIndex = 24
 				Instance.new("UICorner", row).CornerRadius = UDim.new(0, 7)
+
 				local lbl = Instance.new("TextLabel", row)
-				lbl.Size, lbl.Position, lbl.BackgroundTransparency, lbl.Text, lbl.TextColor3, lbl.Font, lbl.TextSize, lbl.TextXAlignment, lbl.ZIndex = UDim2.new(1, -66, 1, 0), UDim2.new(0, 8, 0, 0), 1, tostring(uInfo.displayName or uInfo.name), Color3.new(1, 1, 1), Enum.Font.GothamBold, 11, Enum.TextXAlignment.Left, 25
+				lbl.Size = UDim2.new(1, -66, 1, 0)
+				lbl.Position = UDim2.new(0, 8, 0, 0)
+				lbl.BackgroundTransparency = 1
+				lbl.Text = tostring(uInfo.displayName or uInfo.name)
+				lbl.TextColor3 = Color3.new(1, 1, 1)
+				lbl.Font = Enum.Font.GothamBold
+				lbl.TextSize = 11
+				lbl.TextXAlignment = Enum.TextXAlignment.Left
+				lbl.ZIndex = 25
+
 				local jb = Instance.new("TextButton", row)
-				jb.Size, jb.Position, jb.BackgroundColor3, jb.Text, jb.TextColor3, jb.Font, jb.TextSize, jb.ZIndex = UDim2.new(0, 50, 0, 22), UDim2.new(1, -56, 0.5, -11), Color3.fromRGB(40, 165, 95), "دخول", Color3.new(1, 1, 1), Enum.Font.GothamBold, 10.5, 25
+				jb.Size = UDim2.new(0, 50, 0, 22)
+				jb.Position = UDim2.new(1, -56, 0.5, -11)
+				jb.BackgroundColor3 = Color3.fromRGB(40, 165, 95)
+				jb.Text = "دخول"
+				jb.TextColor3 = Color3.new(1, 1, 1)
+				jb.Font = Enum.Font.GothamBold
+				jb.TextSize = 10.5
+				jb.ZIndex = 25
 				Instance.new("UICorner", jb).CornerRadius = UDim.new(0, 6)
 				jb.MouseButton1Click:Connect(function()
 					FN.playClickSound()
 					if uInfo.jobId and uInfo.jobId ~= "" and uInfo.jobId ~= game.JobId then
 						pcall(function() TeleportService:TeleportToPlaceInstance(tonumber(uInfo.placeId) or game.PlaceId, tostring(uInfo.jobId), player) end)
-					else FN.showNiceToast("😊 هذا اللاعب معك بنفس السيرفر!", Color3.fromRGB(100, 210, 255)) end
+					else
+						FN.showNiceToast("😊 هذا اللاعب معك بنفس السيرفر!", Color3.fromRGB(100, 210, 255))
+					end
 				end)
 			end
 		end
@@ -1419,20 +2374,36 @@ do
 	local radarWin = UI.makePopupWin(300, 240, Color3.fromRGB(80, 240, 160), 24)
 	UI.radarWin = radarWin
 	UI.addPopupHeader(radarWin, "🧭 رادار اللاعبين في الماب", Color3.fromRGB(80, 240, 160), 24)
+
 	local rwList = Instance.new("ScrollingFrame", radarWin)
-	rwList.Position, rwList.Size, rwList.BackgroundTransparency, rwList.BorderSizePixel, rwList.ScrollBarThickness, rwList.ZIndex = UDim2.new(0, 10, 0, 36), UDim2.new(1, -20, 1, -42), 1, 0, 3, 25
+	rwList.Position = UDim2.new(0, 10, 0, 36)
+	rwList.Size = UDim2.new(1, -20, 1, -42)
+	rwList.BackgroundTransparency = 1
+	rwList.BorderSizePixel = 0
+	rwList.ScrollBarThickness = 3
+	rwList.ZIndex = 25
 	Instance.new("UIListLayout", rwList).Padding = UDim.new(0, 4)
+
 	FN.renderRadarList = function()
-		for _, c in ipairs(rwList:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
+		for _, c in ipairs(rwList:GetChildren()) do
+			if c:IsA("TextButton") then c:Destroy() end
+		end
 		for _, p in ipairs(Players:GetPlayers()) do
 			if p ~= player then
 				local b = Instance.new("TextButton", rwList)
-				b.Size, b.BackgroundColor3, b.Text, b.TextColor3, b.Font, b.TextSize, b.ZIndex = UDim2.new(1, -4, 0, 28), Color3.fromRGB(28, 32, 44), "  🚀 انتقال إلى: " .. p.DisplayName, Color3.new(1, 1, 1), Enum.Font.GothamBold, 11, 26
+				b.Size = UDim2.new(1, -4, 0, 28)
+				b.BackgroundColor3 = Color3.fromRGB(28, 32, 44)
+				b.Text = "  🚀 انتقال إلى: " .. p.DisplayName
+				b.TextColor3 = Color3.new(1, 1, 1)
+				b.Font = Enum.Font.GothamBold
+				b.TextSize = 11
 				b.TextXAlignment = Enum.TextXAlignment.Left
+				b.ZIndex = 26
 				Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
 				b.MouseButton1Click:Connect(function()
 					FN.playClickSound()
-					local h1, h2 = player.Character and player.Character:FindFirstChild("HumanoidRootPart"), p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+					local h1 = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+					local h2 = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
 					if h1 and h2 then h1.CFrame = h2.CFrame * CFrame.new(0, 0, 3) end
 				end)
 			end
@@ -1444,70 +2415,152 @@ do
 	UI.addPopupHeader(camWin, "📸 فلاتر التصوير", Color3.fromRGB(255, 130, 160), 24)
 	local cineColor = Instance.new("ColorCorrectionEffect", Lighting)
 	cineColor.Enabled = false
-	for idx, flt in ipairs({ { t = "🌅 فلتر غروب ذهبي", c = Color3.fromRGB(255, 220, 180), on = true }, { t = "🌌 فلتر نيون ليلي", c = Color3.fromRGB(210, 190, 255), on = true }, { t = "🔄 إضاءة طبيعية", c = Color3.new(1, 1, 1), on = false } }) do
+
+	for idx, flt in ipairs({
+		{ t = "🌅 فلتر غروب ذهبي", c = Color3.fromRGB(255, 220, 180), on = true },
+		{ t = "🌌 فلتر نيون ليلي", c = Color3.fromRGB(210, 190, 255), on = true },
+		{ t = "🔄 إضاءة طبيعية", c = Color3.new(1, 1, 1), on = false }
+	}) do
 		local b = Instance.new("TextButton", camWin)
-		b.Size, b.Position, b.BackgroundColor3, b.Text, b.TextColor3, b.Font, b.TextSize, b.ZIndex = UDim2.new(1, -24, 0, 28), UDim2.new(0, 12, 0, 34 + (idx - 1) * 34), Color3.fromRGB(35, 40, 56), flt.t, Color3.new(1, 1, 1), Enum.Font.GothamBold, 11, 25
+		b.Size = UDim2.new(1, -24, 0, 28)
+		b.Position = UDim2.new(0, 12, 0, 34 + (idx - 1) * 34)
+		b.BackgroundColor3 = Color3.fromRGB(35, 40, 56)
+		b.Text = flt.t
+		b.TextColor3 = Color3.new(1, 1, 1)
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 11
+		b.ZIndex = 25
 		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
-		b.MouseButton1Click:Connect(function() FN.playClickSound() cineColor.Enabled = flt.on cineColor.TintColor = flt.c end)
+		b.MouseButton1Click:Connect(function()
+			FN.playClickSound()
+			cineColor.Enabled = flt.on
+			cineColor.TintColor = flt.c
+		end)
 	end
 
 	local aboutWin = UI.makePopupWin(300, 245, Color3.fromRGB(255, 215, 0), 26)
 	UI.aboutWin = aboutWin
 	UI.addPopupHeader(aboutWin, "👑 عنا • 2pac chat V2.5", Color3.fromRGB(255, 215, 0), 26)
 	local abTxt = Instance.new("TextLabel", aboutWin)
-	abTxt.Size, abTxt.Position, abTxt.BackgroundTransparency, abTxt.TextColor3, abTxt.Font, abTxt.TextSize, abTxt.TextWrapped, abTxt.ZIndex = UDim2.new(1, -24, 1, -44), UDim2.new(0, 12, 0, 36), 1, Color3.new(1, 1, 1), Enum.Font.GothamBold, 11.5, true, 27
+	abTxt.Size = UDim2.new(1, -24, 1, -44)
+	abTxt.Position = UDim2.new(0, 12, 0, 36)
+	abTxt.BackgroundTransparency = 1
+	abTxt.TextColor3 = Color3.new(1, 1, 1)
+	abTxt.Font = Enum.Font.GothamBold
+	abTxt.TextSize = 11.5
+	abTxt.TextWrapped = true
+	abTxt.ZIndex = 27
 	abTxt.Text = "المالك: @malk_55117\nالمطورين: @IV_SEE • @Fatima_093377\nالملك: @hussen_1435hh • الملكة: @Haya123ooh\n\nتيك توك:\nsandiha.1021 | ll_kurdi_ll\n\nالحقوق © 2pac chat V2.5"
 
 	local cmdsWin = UI.makePopupWin(320, 270, Color3.fromRGB(255, 110, 180), 26)
 	UI.cmdsWin = cmdsWin
 	UI.addPopupHeader(cmdsWin, "📓 دفتر الأوامر (يدعم all للجميع)", Color3.fromRGB(255, 209, 102), 26)
 	local cwList = Instance.new("ScrollingFrame", cmdsWin)
-	cwList.Position, cwList.Size, cwList.BackgroundTransparency, cwList.BorderSizePixel, cwList.ScrollBarThickness, cwList.ZIndex = UDim2.new(0, 10, 0, 36), UDim2.new(1, -20, 1, -42), 1, 0, 3, 27
+	cwList.Position = UDim2.new(0, 10, 0, 36)
+	cwList.Size = UDim2.new(1, -20, 1, -42)
+	cwList.BackgroundTransparency = 1
+	cwList.BorderSizePixel = 0
+	cwList.ScrollBarThickness = 3
+	cwList.ZIndex = 27
 	local cwLayout = Instance.new("UIListLayout", cwList)
 	cwLayout.Padding = UDim.new(0, 4)
-	cwLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() cwList.CanvasSize = UDim2.new(0, 0, 0, cwLayout.AbsoluteContentSize.Y + 8) end)
+	cwLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		cwList.CanvasSize = UDim2.new(0, 0, 0, cwLayout.AbsoluteContentSize.Y + 8)
+	end)
 
 	for _, cm in ipairs({
-		{ c = "/ai سؤالك", d = "🤖 سؤال الذكاء الاصطناعي" }, { c = "/partner اسم", d = "💞 طلب شراكة" },
-		{ c = "/dice | /rps", d = "🎲 ألعاب سريعة" }, { c = "/2pac نص | /global نص", d = "📢 إعلان ملكي" },
-		{ c = "/kill اسم أو all", d = "💀 قتل لاعب أو الجميع (إدارة)" }, { c = "/kick اسم أو all", d = "🚪 طرد لاعب أو الجميع (مطور)" },
-		{ c = "/bring اسم أو all", d = "🧲 سحب لاعب أو الجميع (إدارة)" }, { c = "/freeze اسم أو all", d = "🧊 تجميد لاعب أو الجميع (إدارة)" },
-		{ c = "/jail اسم أو all", d = "⛓️ سجن لاعب أو الجميع (مطور)" }, { c = "/nuke اسم أو all", d = "☢️ تفجير لاعب أو الجميع (مطور)" },
-		{ c = "/fling اسم أو all", d = "🌪️ قذف لاعب أو الجميع (مطور)" }, { c = "/spin اسم أو all", d = "🌀 تدوير لاعب أو الجميع (مطور)" },
-		{ c = "/blind اسم أو all", d = "🕶️ تعمية لاعب أو الجميع (مطور)" }, { c = "/mute اسم أو all", d = "🔇 كتم لاعب أو الجميع (إدارة)" },
-		{ c = "/givedev اسم | /giveadmin اسم", d = "⚡ منح رتب مؤقتة (مطور)" }, { c = "/clear | /lock | /unlock", d = "🔒 مسح وقفل الشات (إدارة)" }
+		{ c = "/ai سؤالك", d = "🤖 سؤال الذكاء الاصطناعي" },
+		{ c = "/partner اسم", d = "💞 طلب شراكة" },
+		{ c = "/dice | /rps", d = "🎲 ألعاب سريعة" },
+		{ c = "/2pac نص | /global نص", d = "📢 إعلان ملكي" },
+		{ c = "/kill اسم أو all", d = "💀 قتل لاعب أو الجميع (إدارة)" },
+		{ c = "/kick اسم أو all", d = "🚪 طرد لاعب أو الجميع (مطور)" },
+		{ c = "/bring اسم أو all", d = "🧲 سحب لاعب أو الجميع (إدارة)" },
+		{ c = "/freeze اسم أو all", d = "🧊 تجميد لاعب أو الجميع (إدارة)" },
+		{ c = "/jail اسم أو all", d = "⛓️ سجن لاعب أو الجميع (مطور)" },
+		{ c = "/nuke اسم أو all", d = "☢️ تفجير لاعب أو الجميع (مطور)" },
+		{ c = "/fling اسم أو all", d = "🌪️ قذف لاعب أو الجميع (مطور)" },
+		{ c = "/spin اسم أو all", d = "🌀 تدوير لاعب أو الجميع (مطور)" },
+		{ c = "/blind اسم أو all", d = "🕶️ تعمية لاعب أو الجميع (مطور)" },
+		{ c = "/mute اسم أو all", d = "🔇 كتم لاعب أو الجميع (إدارة)" },
+		{ c = "/givedev اسم | /giveadmin اسم", d = "⚡ منح رتب مؤقتة (مطور)" },
+		{ c = "/clear | /lock | /unlock", d = "🔒 مسح وقفل الشات (إدارة)" }
 	}) do
 		local b = Instance.new("TextButton", cwList)
-		b.Size, b.BackgroundColor3, b.Text, b.TextColor3, b.Font, b.TextSize, b.TextXAlignment, b.ZIndex = UDim2.new(1, -4, 0, 28), Color3.fromRGB(28, 32, 44), "  " .. cm.c .. " — " .. cm.d, Color3.fromRGB(255, 209, 102), Enum.Font.GothamBold, 10.5, Enum.TextXAlignment.Left, 28
+		b.Size = UDim2.new(1, -4, 0, 28)
+		b.BackgroundColor3 = Color3.fromRGB(28, 32, 44)
+		b.Text = "  " .. cm.c .. " — " .. cm.d
+		b.TextColor3 = Color3.fromRGB(255, 209, 102)
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 10.5
+		b.TextXAlignment = Enum.TextXAlignment.Left
+		b.ZIndex = 28
 		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
-		b.MouseButton1Click:Connect(function() FN.playClickSound() UI.input.Text = cm.c:match("^(%S+)") .. " " cmdsWin.Visible = false UI.input:CaptureFocus() end)
+		b.MouseButton1Click:Connect(function()
+			FN.playClickSound()
+			UI.input.Text = cm.c:match("^(%S+)") .. " "
+			cmdsWin.Visible = false
+			UI.input:CaptureFocus()
+		end)
 	end
 
 	local danceWin = UI.makePopupWin(290, 220, Color3.fromRGB(255, 165, 60), 26)
 	UI.danceWin = danceWin
 	UI.addPopupHeader(danceWin, "💃 الرقصات والحركات", Color3.fromRGB(255, 185, 80), 26)
-	for idx, dn in ipairs({ { n = "💃 رقصة الحماس", id = "507771019" }, { n = "🕺 رقصة الديسكو", id = "507776043" }, { n = "🔥 رقصة الاحتفال", id = "507777268" }, { n = "👋 تحية ملكية", id = "507770239" } }) do
+	for idx, dn in ipairs({
+		{ n = "💃 رقصة الحماس", id = "507771019" },
+		{ n = "🕺 رقصة الديسكو", id = "507776043" },
+		{ n = "🔥 رقصة الاحتفال", id = "507777268" },
+		{ n = "👋 تحية ملكية", id = "507770239" }
+	}) do
 		local b = Instance.new("TextButton", danceWin)
-		b.Size, b.Position, b.BackgroundColor3, b.Text, b.TextColor3, b.Font, b.TextSize, b.ZIndex = UDim2.new(1, -24, 0, 32), UDim2.new(0, 12, 0, 36 + (idx - 1) * 38), Color3.fromRGB(28, 32, 44), "  " .. dn.n, Color3.new(1, 1, 1), Enum.Font.GothamBold, 11.5, Enum.TextXAlignment.Left, 27
+		b.Size = UDim2.new(1, -24, 0, 32)
+		b.Position = UDim2.new(0, 12, 0, 36 + (idx - 1) * 38)
+		b.BackgroundColor3 = Color3.fromRGB(28, 32, 44)
+		b.Text = "  " .. dn.n
+		b.TextColor3 = Color3.new(1, 1, 1)
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 11.5
+		b.TextXAlignment = Enum.TextXAlignment.Left
+		b.ZIndex = 27
 		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
 		b.MouseButton1Click:Connect(function()
 			FN.playClickSound()
 			local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-			if hum then local a = Instance.new("Animation") a.AnimationId = "rbxassetid://" .. dn.id pcall(function() hum:LoadAnimation(a):Play() end) end
+			if hum then
+				local a = Instance.new("Animation")
+				a.AnimationId = "rbxassetid://" .. dn.id
+				pcall(function() hum:LoadAnimation(a):Play() end)
+			end
 		end)
 	end
 
 	local soundboardWin = UI.makePopupWin(290, 210, Color3.fromRGB(100, 210, 255), 26)
 	UI.soundboardWin = soundboardWin
 	UI.addPopupHeader(soundboardWin, "🔊 لوحة الصوتيات (تنبث للجميع)", Color3.fromRGB(100, 210, 255), 26)
-	for idx, sn in ipairs({ { n = "👏 تصفيق حار", id = "1837849285" }, { n = "🚨 إنذار خطير", id = "9125402735" }, { n = "🎉 صوت فوز", id = "6026984224" }, { n = "🔔 تنبيه ملكي", id = "6895079853" } }) do
+	for idx, sn in ipairs({
+		{ n = "👏 تصفيق حار", id = "1837849285" },
+		{ n = "🚨 إنذار خطير", id = "9125402735" },
+		{ n = "🎉 صوت فوز", id = "6026984224" },
+		{ n = "🔔 تنبيه ملكي", id = "6895079853" }
+	}) do
 		local b = Instance.new("TextButton", soundboardWin)
-		b.Size, b.Position, b.BackgroundColor3, b.Text, b.TextColor3, b.Font, b.TextSize, b.ZIndex = UDim2.new(1, -24, 0, 32), UDim2.new(0, 12, 0, 36 + (idx - 1) * 38), Color3.fromRGB(28, 32, 44), "  " .. sn.n, Color3.new(1, 1, 1), Enum.Font.GothamBold, 11.5, Enum.TextXAlignment.Left, 27
+		b.Size = UDim2.new(1, -24, 0, 32)
+		b.Position = UDim2.new(0, 12, 0, 36 + (idx - 1) * 38)
+		b.BackgroundColor3 = Color3.fromRGB(28, 32, 44)
+		b.Text = "  " .. sn.n
+		b.TextColor3 = Color3.new(1, 1, 1)
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 11.5
+		b.TextXAlignment = Enum.TextXAlignment.Left
+		b.ZIndex = 27
 		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
 		b.MouseButton1Click:Connect(function()
 			FN.playClickSound()
 			FN.playNotifSound(1, "rbxassetid://" .. sn.id)
-			if FN.pushToFirebase then FN.pushToFirebase(sn.id, nil, "#64d2ff", "SFX", sn.n, "", false) end
+			if FN.pushToFirebase then
+				FN.pushToFirebase(sn.id, nil, "#64d2ff", "SFX", sn.n, "", false)
+			end
 		end)
 	end
 
@@ -1529,12 +2582,29 @@ do
 		end)
 	end
 
-	UI.toggle.MouseButton1Click:Connect(function() FN.playClickSound() UI.frame.Visible = not UI.frame.Visible if UI.frame.Visible then FN.clearUnread2P() end end)
-	UI.aiDockBtn.MouseButton1Click:Connect(function() FN.playClickSound() closeAllPopups(UI.aiWin) UI.aiWin.Visible = not UI.aiWin.Visible end)
+	UI.toggle.MouseButton1Click:Connect(function()
+		FN.playClickSound()
+		UI.frame.Visible = not UI.frame.Visible
+		if UI.frame.Visible then FN.clearUnread2P() end
+	end)
+
+	UI.aiDockBtn.MouseButton1Click:Connect(function()
+		FN.playClickSound()
+		closeAllPopups(UI.aiWin)
+		UI.aiWin.Visible = not UI.aiWin.Visible
+	end)
+
 	UI.roomBtn.MouseButton1Click:Connect(function()
 		FN.playClickSound()
-		if STATE.activeChatMode == "PRIVATE_DM" then STATE.dmTargetUser = nil FN.setRoomBadge("SERVER_PUBLIC", "🌐 عام", Color3.fromRGB(100, 210, 255))
-		else closeAllPopups(UI.msgsWindow) UI.msgsWindow.Visible = true FN.clearUnreadDM() FN.renderMessagesWindowList() end
+		if STATE.activeChatMode == "PRIVATE_DM" then
+			STATE.dmTargetUser = nil
+			FN.setRoomBadge("SERVER_PUBLIC", "🌐 عام", Color3.fromRGB(100, 210, 255))
+		else
+			closeAllPopups(UI.msgsWindow)
+			UI.msgsWindow.Visible = true
+			FN.clearUnreadDM()
+			FN.renderMessagesWindowList()
+		end
 	end)
 
 	bindCircle(UI.extMsgsBtn, UI.msgsWindow, function() FN.clearUnreadDM() FN.renderMessagesWindowList() end)
@@ -1562,7 +2632,11 @@ do
 	UI.hideAllBtn.MouseButton1Click:Connect(function()
 		FN.playClickSound()
 		uiHidden = not uiHidden
-		UI.toggle.Visible, UI.aiDockBtn.Visible, UI.menuCircleBtn.Visible, UI.dynamicIsland.Visible, UI.frame.Visible = not uiHidden, not uiHidden, not uiHidden, not uiHidden, not uiHidden
+		UI.toggle.Visible = not uiHidden
+		UI.aiDockBtn.Visible = not uiHidden
+		UI.menuCircleBtn.Visible = not uiHidden
+		UI.dynamicIsland.Visible = not uiHidden
+		UI.frame.Visible = not uiHidden
 		UI.quickGridFrame.Visible = false
 		UI.smartDock.Size = uiHidden and UDim2.new(0, 34, 0, IS_MOBILE and 30 or 36) or UDim2.new(0, IS_MOBILE and 126 or 148, 0, IS_MOBILE and 30 or 36)
 		if uiHidden then closeAllPopups(nil) end
@@ -1586,12 +2660,21 @@ do
 		local postUrl = DB_URL .. "/servers/" .. serverChannel .. "/messages.json?auth=" .. STATE.idToken
 		task.spawn(function()
 			local res = FN.sendRequest(postUrl, "POST", {
-				senderId = tostring(player.UserId), senderName = customSenderName or player.Name,
-				displayName = customDisplay or player.DisplayName, text = msgText or "",
-				targetId = targetUserId and tostring(targetUserId) or "ALL", colorHex = colorHex or "#ffd166",
-				avatarId = STATE.customAvatarId, replyQuote = replyQuote or "", cmdType = cmdType or "MSG",
-				cmdTarget = cmdTarget or "", msgKey = customMsgKey or "",
-				level = STATE.level, clanTag = STATE.clanTag, partnerName = STATE.partnerName, time = os.time()
+				senderId = tostring(player.UserId),
+				senderName = customSenderName or player.Name,
+				displayName = customDisplay or player.DisplayName,
+				text = msgText or "",
+				targetId = targetUserId and tostring(targetUserId) or "ALL",
+				colorHex = colorHex or "#ffd166",
+				avatarId = STATE.customAvatarId,
+				replyQuote = replyQuote or "",
+				cmdType = cmdType or "MSG",
+				cmdTarget = cmdTarget or "",
+				msgKey = customMsgKey or "",
+				level = STATE.level,
+				clanTag = STATE.clanTag,
+				partnerName = STATE.partnerName,
+				time = os.time()
 			})
 			if res and res.name then STATE.seenMsgIds[res.name] = true end
 		end)
@@ -1602,7 +2685,10 @@ do
 		local msg = tostring(UI.input.Text or "")
 		if msg:gsub("%s", "") == "" then return end
 		UI.input.Text = ""
-		if not STATE.idToken then FN.showNiceToast("⏳ جاري الاتصال بالسيرفر...", Color3.fromRGB(255, 209, 102)) return end
+		if not STATE.idToken then
+			FN.showNiceToast("⏳ جاري الاتصال بالسيرفر...", Color3.fromRGB(255, 209, 102))
+			return
+		end
 
 		local myRole = getRole(player.Name)
 		local isStaff = isStaffRole(myRole)
@@ -1623,13 +2709,15 @@ do
 			FN.pushToFirebase(player.DisplayName, nil, "#ff6eb4", "PARTNER_REQ", t, "", false)
 			return
 		elseif lowerMsg == "/dice" then
-			STATE.dailyGamePlayed = true if FN.refreshQuestsUI then FN.refreshQuestsUI() end
+			STATE.dailyGamePlayed = true
+			if FN.refreshQuestsUI then FN.refreshQuestsUI() end
 			local txt = "🎲 رمى " .. player.DisplayName .. " النرد وحصل على: (" .. tostring(math.random(1, 6)) .. ")!"
 			FN.addMessageToUI("🎮 ألعاب 2pac", txt, "#06d6a0", "DEV")
 			FN.pushToFirebase(txt, nil, "#06d6a0", "MSG", "", "", false, "2pac chat", "🎮 ألعاب 2pac")
 			return
 		elseif lowerMsg == "/rps" then
-			STATE.dailyGamePlayed = true if FN.refreshQuestsUI then FN.refreshQuestsUI() end
+			STATE.dailyGamePlayed = true
+			if FN.refreshQuestsUI then FN.refreshQuestsUI() end
 			local choices = { "حجر 🪨", "ورقة 📄", "مقص ✂️" }
 			local txt = "✂️ اختار " .. player.DisplayName .. ": (" .. choices[math.random(1, 3)] .. ")!"
 			FN.addMessageToUI("🎮 ألعاب 2pac", txt, "#ffd166", "DEV")
@@ -1648,8 +2736,12 @@ do
 			elseif cmdWord == "clear" then
 				FN.clearAllChatMessages()
 				FN.pushToFirebase("", nil, "#ffd166", "CLEAR", "", "", false)
-			elseif cmdWord == "lock" then STATE.chatLocked = true FN.pushToFirebase("", nil, "#ff6b6b", "LOCK", "", "", false)
-			elseif cmdWord == "unlock" then STATE.chatLocked = false FN.pushToFirebase("", nil, "#06d6a0", "UNLOCK", "", "", false)
+			elseif cmdWord == "lock" then
+				STATE.chatLocked = true
+				FN.pushToFirebase("", nil, "#ff6b6b", "LOCK", "", "", false)
+			elseif cmdWord == "unlock" then
+				STATE.chatLocked = false
+				FN.pushToFirebase("", nil, "#06d6a0", "UNLOCK", "", "", false)
 			elseif cmdWord == "tp" and rest ~= "" then
 				local t = string.lower(rest:gsub("%s", ""))
 				for _, p in ipairs(Players:GetPlayers()) do
@@ -1658,17 +2750,27 @@ do
 						break
 					end
 				end
-			elseif cmdWord == "givedev" and isDev and rest ~= "" then tempDevs[string.lower(rest:gsub("%s", ""))] = true FN.pushToFirebase("", nil, "#ffd166", "GIVEDEV", rest:gsub("%s", ""), "", false)
-			elseif cmdWord == "giveadmin" and isDev and rest ~= "" then tempAdmins[string.lower(rest:gsub("%s", ""))] = true FN.pushToFirebase("", nil, "#ffd166", "GIVEADMIN", rest:gsub("%s", ""), "", false)
+			elseif cmdWord == "givedev" and isDev and rest ~= "" then
+				tempDevs[string.lower(rest:gsub("%s", ""))] = true
+				FN.pushToFirebase("", nil, "#ffd166", "GIVEDEV", rest:gsub("%s", ""), "", false)
+			elseif cmdWord == "giveadmin" and isDev and rest ~= "" then
+				tempAdmins[string.lower(rest:gsub("%s", ""))] = true
+				FN.pushToFirebase("", nil, "#ffd166", "GIVEADMIN", rest:gsub("%s", ""), "", false)
 			elseif cmdWord == "ban" and isDev and rest ~= "" then
 				local t, r = string.match(rest, "^(%S+)%s*(.*)$")
 				if t and not isOwner(t) then
-					task.spawn(function() FN.sendRequest(DB_URL .. "/banned/" .. string.lower(t) .. ".json?auth=" .. STATE.idToken, "PUT", { reason = r ~= "" and r or "محظور" }) end)
+					task.spawn(function()
+						FN.sendRequest(DB_URL .. "/banned/" .. string.lower(t) .. ".json?auth=" .. STATE.idToken, "PUT", { reason = r ~= "" and r or "محظور" })
+					end)
 					FN.pushToFirebase("محظور", nil, "#ff4d6d", "KICK", t, "", true)
 				end
 			else
-				-- دعم شامل لجميع الأوامر الفردية والجماعية (all)
-				local mapCmd = { kill = "KILL", kick = "KICK", bring = "BRING", freeze = "FREEZE", unfreeze = "UNFREEZE", jail = "JAIL", unjail = "UNJAIL", nuke = "NUKE", fling = "FLING", spin = "SPIN", blind = "BLIND", unblind = "UNBLIND", mute = "MUTE", unmute = "UNMUTE" }
+				local mapCmd = {
+					kill = "KILL", kick = "KICK", bring = "BRING", freeze = "FREEZE",
+					unfreeze = "UNFREEZE", jail = "JAIL", unjail = "UNJAIL", nuke = "NUKE",
+					fling = "FLING", spin = "SPIN", blind = "BLIND", unblind = "UNBLIND",
+					mute = "MUTE", unmute = "UNMUTE"
+				}
 				local cCode = mapCmd[cmdWord]
 				if cCode and rest ~= "" then
 					local targetArg = rest:match("^(%S+)") or ""
@@ -1686,8 +2788,13 @@ do
 
 		STATE.dailyMsgsSent = STATE.dailyMsgsSent + 1
 		if FN.refreshQuestsUI then FN.refreshQuestsUI() end
-		STATE.xp, STATE.coins = STATE.xp + 20, STATE.coins + 5
-		if STATE.xp >= STATE.level * 100 then STATE.xp = 0 STATE.level = STATE.level + 1 STATE.coins = STATE.coins + 25 end
+		STATE.xp = STATE.xp + 20
+		STATE.coins = STATE.coins + 5
+		if STATE.xp >= STATE.level * 100 then
+			STATE.xp = 0
+			STATE.level = STATE.level + 1
+			STATE.coins = STATE.coins + 25
+		end
 		FN.updateTopStatsLabel()
 		FN.saveLocalSettings()
 
@@ -1710,16 +2817,28 @@ do
 	UI.send.MouseButton1Click:Connect(sendMessage)
 	UI.input.FocusLost:Connect(function(e) if e then sendMessage() end end)
 
-	local appliedAurasCache, othersSoundsCache, jailFolder, spinConn = {}, {}, nil, nil
+	local appliedAurasCache = {}
+	local othersSoundsCache = {}
+	local jailFolder = nil
+	local spinConn = nil
 	local blindFrame = Instance.new("Frame", gui)
-	blindFrame.Size, blindFrame.BackgroundColor3, blindFrame.Visible, blindFrame.ZIndex = UDim2.new(1, 0, 1, 0), Color3.new(0, 0, 0), false, 99
+	blindFrame.Size = UDim2.new(1, 0, 1, 0)
+	blindFrame.BackgroundColor3 = Color3.new(0, 0, 0)
+	blindFrame.Visible = false
+	blindFrame.ZIndex = 99
 
 	task.spawn(function()
 		task.wait(0.4)
-		if not FN.authFirebase() then UI.title.Text = "● فشل الاتصال" return end
+		if not FN.authFirebase() then
+			UI.title.Text = "● فشل الاتصال"
+			return
+		end
 		if not isOwner(player.Name) then
 			local banCheck = FN.fastGetJson(DB_URL .. "/banned/" .. string.lower(player.Name) .. ".json?auth=" .. STATE.idToken)
-			if type(banCheck) == "table" and banCheck.reason then player:Kick(tostring(banCheck.reason)) return end
+			if type(banCheck) == "table" and banCheck.reason then
+				player:Kick(tostring(banCheck.reason))
+				return
+			end
 		end
 
 		FN.addMessageToUI("2pac chat", "تم الاتصال بنجاح في V2.5! 👑", "#64d2ff")
@@ -1730,7 +2849,12 @@ do
 		task.spawn(function()
 			while UI.gui and UI.gui.Parent do
 				pcall(function()
-					local uPayload = { name = player.Name, displayName = player.DisplayName, bio = STATE.userBioText, avatarId = STATE.customAvatarId, level = STATE.level, likes = STATE.likesCount, clanTag = STATE.clanTag, partnerName = STATE.partnerName, jobId = game.JobId, placeId = game.PlaceId, lastSeen = os.time() }
+					local uPayload = {
+						name = player.Name, displayName = player.DisplayName, bio = STATE.userBioText,
+						avatarId = STATE.customAvatarId, level = STATE.level, likes = STATE.likesCount,
+						clanTag = STATE.clanTag, partnerName = STATE.partnerName,
+						jobId = game.JobId, placeId = game.PlaceId, lastSeen = os.time()
+					}
 					FN.sendRequest(DB_URL .. "/servers/" .. serverChannel .. "/users/" .. tostring(player.UserId) .. ".json?auth=" .. STATE.idToken, "PUT", uPayload)
 					FN.sendRequest(DB_URL .. "/global_users/" .. tostring(player.UserId) .. ".json?auth=" .. STATE.idToken, "PUT", uPayload)
 				end)
@@ -1767,38 +2891,56 @@ do
 					if cType == "CLAN_REQ" and tostring(m.targetId) == tostring(player.UserId) then
 						STATE.pendingClanRequests[tostring(m.senderId)] = { name = tostring(m.text or m.senderName) }
 						if FN.renderClanPage then FN.renderClanPage() end
-						FN.triggerDynamicIsland("🛡️ طلب كلان جديد من " .. tostring(m.text or m.senderName) .. "! (افتح الكلان)", Color3.fromRGB(255, 209, 102), 6)
+						FN.triggerDynamicIsland("🛡️ طلب كلان جديد من " .. tostring(m.text or m.senderName) .. "!", Color3.fromRGB(255, 209, 102), 6)
 					elseif cType == "CLAN_ACC" and tostring(m.targetId) == tostring(player.UserId) then
-						STATE.clanTag, STATE.clanName, STATE.isClanOwner = tostring(m.cmdTarget or ""), tostring(m.text or ""), false
-						FN.saveLocalSettings() if FN.renderClanPage then FN.renderClanPage() end
+						STATE.clanTag = tostring(m.cmdTarget or "")
+						STATE.clanName = tostring(m.text or "")
+						STATE.isClanOwner = false
+						FN.saveLocalSettings()
+						if FN.renderClanPage then FN.renderClanPage() end
 						FN.triggerDynamicIsland("🎉 تم قبولك في كلان [" .. STATE.clanTag .. "]!", Color3.fromRGB(6, 214, 160), 5)
 					elseif cType == "CLAN_REJ" and tostring(m.targetId) == tostring(player.UserId) then
 						FN.triggerDynamicIsland("❌ تم رفض طلب انضمامك لكلان [" .. tostring(m.cmdTarget or "") .. "]", Color3.fromRGB(255, 107, 107), 4)
 					elseif cType == "PROFILE_LIKE" and tostring(m.cmdTarget) == tostring(player.UserId) then
 						STATE.likesCount = STATE.likesCount + 1
 						FN.saveLocalSettings()
-						if UI.roleInfoLbl then UI.roleInfoLbl.Text = "الرتبة: " .. getRole(player.Name) .. " | Lv." .. tostring(STATE.level) .. " | 🪙" .. tostring(STATE.coins) .. "\n❤️ الإعجابات: " .. tostring(STATE.likesCount) .. " | 🛡️ الكلان: " .. (STATE.clanTag ~= "" and STATE.clanTag or "بدون") end
+						if UI.roleInfoLbl then
+							UI.roleInfoLbl.Text = "الرتبة: " .. getRole(player.Name) .. " | Lv." .. tostring(STATE.level) .. " | 🪙" .. tostring(STATE.coins) .. "\n❤️ الإعجابات: " .. tostring(STATE.likesCount) .. " | 🛡️ الكلان: " .. (STATE.clanTag ~= "" and STATE.clanTag or "بدون")
+						end
 						FN.triggerDynamicIsland("❤️ أعجب " .. tostring(m.text or "لاعب") .. " ببروفايلك!", Color3.fromRGB(255, 100, 150), 4)
 					elseif cType == "REACT" then
 						local pack = UI.reactionCounters and UI.reactionCounters[tostring(m.cmdTarget or "")]
 						local entry = pack and pack[tostring(m.text or "")]
-						if entry then entry.count = entry.count + 1 entry.btn.Text = tostring(m.text) .. " " .. tostring(entry.count) if pack.refresh then pack.refresh() end end
+						if entry then
+							entry.count = entry.count + 1
+							entry.btn.Text = tostring(m.text) .. " " .. tostring(entry.count)
+							if pack.refresh then pack.refresh() end
+						end
 					elseif cType == "SFX" then
 						local sid = tostring(m.text or ""):gsub("%D", "")
 						if sid ~= "" then FN.playNotifSound(1, "rbxassetid://" .. sid) end
 					elseif isSenderStaff and cType ~= "MSG" then
-						if cType == "ANNOUNCE" or (cType == "GLOBAL_ANNOUNCE" and isSenderDev) then FN.showCenterAnnouncement(sName, sRole, m.text)
-						elseif cType == "CLEAR" then FN.clearAllChatMessages()
-						elseif cType == "LOCK" then STATE.chatLocked = true
-						elseif cType == "UNLOCK" then STATE.chatLocked = false
-						elseif cType == "MUTE" and isMe then UI.mutedUsers[string.lower(player.Name)] = true
-						elseif cType == "UNMUTE" and isMe then UI.mutedUsers[string.lower(player.Name)] = nil
-						elseif cType == "GIVEDEV" and isSenderDev and cTarget == string.lower(player.Name) then tempDevs[string.lower(player.Name)] = true
-						elseif cType == "GIVEADMIN" and isSenderDev and cTarget == string.lower(player.Name) then tempAdmins[string.lower(player.Name)] = true
+						if cType == "ANNOUNCE" or (cType == "GLOBAL_ANNOUNCE" and isSenderDev) then
+							FN.showCenterAnnouncement(sName, sRole, m.text)
+						elseif cType == "CLEAR" then
+							FN.clearAllChatMessages()
+						elseif cType == "LOCK" then
+							STATE.chatLocked = true
+						elseif cType == "UNLOCK" then
+							STATE.chatLocked = false
+						elseif cType == "MUTE" and isMe then
+							UI.mutedUsers[string.lower(player.Name)] = true
+						elseif cType == "UNMUTE" and isMe then
+							UI.mutedUsers[string.lower(player.Name)] = nil
+						elseif cType == "GIVEDEV" and isSenderDev and cTarget == string.lower(player.Name) then
+							tempDevs[string.lower(player.Name)] = true
+						elseif cType == "GIVEADMIN" and isSenderDev and cTarget == string.lower(player.Name) then
+							tempAdmins[string.lower(player.Name)] = true
 						elseif isMe then
 							if cType == "FREEZE" and hrp then hrp.Anchored = true
 							elseif cType == "UNFREEZE" and hrp then hrp.Anchored = false
-							elseif cType == "BRING" and hrp and senderPlr and senderPlr.Character and senderPlr.Character:FindFirstChild("HumanoidRootPart") then hrp.CFrame = senderPlr.Character.HumanoidRootPart.CFrame * CFrame.new(0, 0, 3)
+							elseif cType == "BRING" and hrp and senderPlr and senderPlr.Character and senderPlr.Character:FindFirstChild("HumanoidRootPart") then
+								hrp.CFrame = senderPlr.Character.HumanoidRootPart.CFrame * CFrame.new(0, 0, 3)
 							elseif cType == "KILL" and hum then hum.Health = 0
 							elseif isSenderDev then
 								if cType == "KICK" then player:Kick(tostring(m.text or "تم طردك"))
@@ -1808,17 +2950,33 @@ do
 									local cf = hrp.CFrame
 									for _, w in ipairs({ {Vector3.new(8,1,8),Vector3.new(0,-3.5,0)}, {Vector3.new(8,1,8),Vector3.new(0,4.5,0)}, {Vector3.new(1,8,8),Vector3.new(3.5,0.5,0)}, {Vector3.new(1,8,8),Vector3.new(-3.5,0.5,0)}, {Vector3.new(8,8,1),Vector3.new(0,0.5,3.5)}, {Vector3.new(8,8,1),Vector3.new(0,0.5,-3.5)} }) do
 										local p = Instance.new("Part", jailFolder)
-										p.Size, p.CFrame, p.Anchored, p.Transparency, p.Material, p.Color = w[1], cf * CFrame.new(w[2]), true, 0.45, Enum.Material.Neon, Color3.fromRGB(100, 210, 255)
+										p.Size = w[1]
+										p.CFrame = cf * CFrame.new(w[2])
+										p.Anchored = true
+										p.Transparency = 0.45
+										p.Material = Enum.Material.Neon
+										p.Color = Color3.fromRGB(100, 210, 255)
 									end
-								elseif cType == "UNJAIL" and jailFolder then jailFolder:Destroy() jailFolder = nil
-								elseif cType == "NUKE" and hrp then local e = Instance.new("Explosion", workspace) e.Position = hrp.Position hrp.Velocity = Vector3.new(0, 500, 0)
-								elseif cType == "FLING" and hrp then hrp.Velocity = Vector3.new(math.random(-250, 250), 450, math.random(-250, 250))
+								elseif cType == "UNJAIL" and jailFolder then
+									jailFolder:Destroy()
+									jailFolder = nil
+								elseif cType == "NUKE" and hrp then
+									local e = Instance.new("Explosion", workspace)
+									e.Position = hrp.Position
+									hrp.Velocity = Vector3.new(0, 500, 0)
+								elseif cType == "FLING" and hrp then
+									hrp.Velocity = Vector3.new(math.random(-250, 250), 450, math.random(-250, 250))
 								elseif cType == "SPIN" and hrp then
 									if spinConn then spinConn:Disconnect() end
-									spinConn = RunService.Heartbeat:Connect(function() if hrp and hrp.Parent then hrp.CFrame = hrp.CFrame * CFrame.Angles(0, 0.6, 0) end end)
+									spinConn = RunService.Heartbeat:Connect(function()
+										if hrp and hrp.Parent then hrp.CFrame = hrp.CFrame * CFrame.Angles(0, 0.6, 0) end
+									end)
 									task.delay(8, function() if spinConn then spinConn:Disconnect() spinConn = nil end end)
-								elseif cType == "BLIND" then blindFrame.Visible = true
-								elseif cType == "UNBLIND" then blindFrame.Visible = false end
+								elseif cType == "BLIND" then
+									blindFrame.Visible = true
+								elseif cType == "UNBLIND" then
+									blindFrame.Visible = false
+								end
 							end
 						end
 					elseif isGlobalStream and tostring(m.targetId) == tostring(player.UserId) then
@@ -1841,7 +2999,9 @@ do
 			local usersData = FN.fastGetJson(DB_URL .. "/servers/" .. serverChannel .. "/users.json?auth=" .. STATE.idToken)
 			if type(usersData) == "table" then
 				local cnt = 0
-				for _, u in pairs(usersData) do if type(u) == "table" and u.lastSeen and (now - u.lastSeen) < 30 then cnt = cnt + 1 end end
+				for _, u in pairs(usersData) do
+					if type(u) == "table" and u.lastSeen and (now - u.lastSeen) < 30 then cnt = cnt + 1 end
+				end
 				STATE.onlineCount = cnt
 				FN.updateTopStatsLabel()
 			end
@@ -1856,7 +3016,6 @@ do
 				end
 				STATE.globalUsersCache = fg
 			end
-			-- بث الأغاني والهالات الـ 18 تلقائياً للجميع في السيرفر
 			local extrasData = FN.fastGetJson(DB_URL .. "/servers/" .. serverChannel .. "/extras.json?auth=" .. STATE.idToken)
 			if type(extrasData) == "table" then
 				for uidStr, info in pairs(extrasData) do
@@ -1864,17 +3023,26 @@ do
 						local tPlr = Players:GetPlayerByUserId(tonumber(uidStr))
 						if tPlr and tPlr.Character then
 							local dAura = tostring(info.aura or "NONE")
-							if appliedAurasCache[uidStr] ~= dAura then appliedAurasCache[uidStr] = dAura FN.applyPlayerAuraVisual(tPlr, dAura) end
+							if appliedAurasCache[uidStr] ~= dAura then
+								appliedAurasCache[uidStr] = dAura
+								FN.applyPlayerAuraVisual(tPlr, dAura)
+							end
 							local dSong = tostring(info.songId or "")
 							local hrp = tPlr.Character:FindFirstChild("HumanoidRootPart")
 							if dSong ~= "" and hrp and not STATE.muteOthersMusic then
 								local snd = othersSoundsCache[uidStr]
 								if not snd or not snd.Parent then
 									snd = Instance.new("Sound", hrp)
-									snd.Name, snd.Looped, snd.Volume, snd.RollOffMaxDistance = "2PAC_SHARED_SONG", true, 1.8, 95
+									snd.Name = "2PAC_SHARED_SONG"
+									snd.Looped = true
+									snd.Volume = 1.8
+									snd.RollOffMaxDistance = 95
 									othersSoundsCache[uidStr] = snd
 								end
-								if snd.SoundId ~= ("rbxassetid://" .. dSong) then snd.SoundId = "rbxassetid://" .. dSong snd:Play() end
+								if snd.SoundId ~= ("rbxassetid://" .. dSong) then
+									snd.SoundId = "rbxassetid://" .. dSong
+									snd:Play()
+								end
 							elseif othersSoundsCache[uidStr] then
 								othersSoundsCache[uidStr]:Destroy()
 								othersSoundsCache[uidStr] = nil
