@@ -180,6 +180,310 @@ FN.authFirebase = function()
 	end
 	return false
 end
+for _, old in ipairs(playerGui:GetChildren()) do
+	if old.Name == "2PAC_CHAT_UI" or string.sub(old.Name, 1, 11) == "2PAC_BUBBLE" then
+		old:Destroy()
+	end
+end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "2PAC_CHAT_UI"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.Parent = playerGui
+UI.gui = gui
+
+FN.playClickSound = function()
+	pcall(function()
+		local s = Instance.new("Sound", gui)
+		s.SoundId = "rbxassetid://6895079853"
+		s.Volume = 0.35
+		s.PlaybackSpeed = 1.25
+		s:Play()
+		game:GetService("Debris"):AddItem(s, 1.5)
+	end)
+end
+
+FN.playNotifSound = function(pitch, customId)
+	pcall(function()
+		local snd = Instance.new("Sound", gui)
+		snd.SoundId = customId or "rbxassetid://6026984224"
+		snd.Volume = customId and 1 or 0.5
+		snd.PlaybackSpeed = pitch or 1.1
+		snd:Play()
+		game:GetService("Debris"):AddItem(snd, 3)
+	end)
+end
+
+do
+	local dynamicIsland = Instance.new("Frame", gui)
+	dynamicIsland.Size = UDim2.new(0, IS_MOBILE and 170 or 215, 0, IS_MOBILE and 22 or 26)
+	dynamicIsland.AnchorPoint = Vector2.new(0.5, 0)
+	dynamicIsland.Position = UDim2.new(0.5, 0, 0, IS_MOBILE and 38 or 44)
+	dynamicIsland.BackgroundColor3 = Color3.fromRGB(10, 11, 16)
+	dynamicIsland.BackgroundTransparency = 0.06
+	dynamicIsland.ZIndex = 40
+	Instance.new("UICorner", dynamicIsland).CornerRadius = UDim.new(1, 0)
+	local diStroke = Instance.new("UIStroke", dynamicIsland)
+	diStroke.Color = Color3.fromRGB(100, 210, 255)
+	diStroke.Thickness = 1.4
+	UI.dynamicIsland = dynamicIsland
+
+	local diBtn = Instance.new("TextButton", dynamicIsland)
+	diBtn.Size = UDim2.new(1, -16, 1, 0)
+	diBtn.Position = UDim2.new(0, 8, 0, 0)
+	diBtn.BackgroundTransparency = 1
+	diBtn.Text = "👑 2pac V4.5 🎙️ • 🔥" .. tostring(STATE.streakDays) .. " يوم"
+	diBtn.TextColor3 = Color3.fromRGB(240, 244, 255)
+	diBtn.Font = Enum.Font.GothamBold
+	diBtn.TextSize = IS_MOBILE and 9.5 or 10.5
+	diBtn.TextTruncate = Enum.TextTruncate.AtEnd
+	diBtn.ZIndex = 41
+
+	diBtn.MouseButton1Click:Connect(function()
+		FN.playClickSound()
+		if STATE.activeRainId ~= "" and FN.claimCoinRain then
+			FN.claimCoinRain()
+		elseif STATE.activeDuel and STATE.activeDuel.pending and FN.acceptIncomingDuel then
+			FN.acceptIncomingDuel()
+		end
+	end)
+
+	local diPulseId = 0
+	FN.triggerDynamicIsland = function(textStr, accentCol, durationSec)
+		diPulseId = diPulseId + 1
+		local curId = diPulseId
+		diBtn.Text = textStr
+		diStroke.Color = accentCol or Color3.fromRGB(100, 210, 255)
+		TweenService:Create(dynamicIsland, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Size = UDim2.new(0, IS_MOBILE and 265 or 310, 0, IS_MOBILE and 26 or 32)
+		}):Play()
+		task.delay(durationSec or 4.5, function()
+			if diPulseId == curId and dynamicIsland and dynamicIsland.Parent then
+				diBtn.Text = "👑 2pac V4.5 • Lv." .. tostring(STATE.level) .. " • 🔥" .. tostring(STATE.streakDays)
+				diStroke.Color = Color3.fromRGB(100, 210, 255)
+				TweenService:Create(dynamicIsland, TweenInfo.new(0.22), {
+					Size = UDim2.new(0, IS_MOBILE and 170 or 215, 0, IS_MOBILE and 22 or 26)
+				}):Play()
+			end
+		end)
+	end
+end
+
+FN.showNiceToast = function(msgText, col)
+	FN.playNotifSound(0.95)
+	FN.triggerDynamicIsland(msgText, col or Color3.fromRGB(255, 209, 102), 3.5)
+end
+
+FN.showCenterAnnouncement = function(senderLabel, roleType, msgText)
+	FN.playNotifSound(1.35)
+	local col = (roleType == "QUEEN" and Color3.fromRGB(255, 110, 180)) or Color3.fromRGB(255, 215, 0)
+	FN.triggerDynamicIsland("📢 " .. senderLabel .. ": " .. msgText, col, 7)
+end
+
+FN.makeDraggable = function(dragHandle, targetFrame, saveKeyPrefix)
+	local dragging, dragStart, startPos = false, nil, nil
+	dragHandle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			STATE.lastTouchTick = tick()
+			dragging = true
+			dragStart = input.Position
+			startPos = targetFrame.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+					if saveKeyPrefix == "DOCK" then
+						STATE.dockPosX = targetFrame.Position.X.Offset
+						STATE.dockPosY = targetFrame.Position.Y.Offset
+						FN.saveLocalSettings()
+					elseif saveKeyPrefix == "CHAT" then
+						STATE.chatPosX = targetFrame.Position.X.Offset
+						STATE.chatPosY = targetFrame.Position.Y.Offset
+						FN.saveLocalSettings()
+					end
+				end
+			end)
+		end
+	end)
+	UIS.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local delta = input.Position - dragStart
+			targetFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+		end
+	end)
+end
+
+do
+	local dockW = IS_MOBILE and 126 or 148
+	local dockH = IS_MOBILE and 30 or 36
+	local btnS = IS_MOBILE and 24 or 30
+	local smartDock = Instance.new("Frame", gui)
+	smartDock.Size = UDim2.new(0, dockW, 0, dockH)
+	smartDock.Position = UDim2.new(0, STATE.dockPosX, 0, STATE.dockPosY)
+	smartDock.BackgroundColor3 = Color3.fromRGB(15, 17, 25)
+	smartDock.BackgroundTransparency = 0.08
+	smartDock.ZIndex = 16
+	Instance.new("UICorner", smartDock).CornerRadius = UDim.new(1, 0)
+	Instance.new("UIStroke", smartDock).Color = Color3.fromRGB(100, 210, 255)
+	FN.makeDraggable(smartDock, smartDock, "DOCK")
+	UI.smartDock = smartDock
+
+	local function makeDockBtn(xPos, sz, bg, txt, col, tSz)
+		local b = Instance.new("TextButton", smartDock)
+		b.Size = UDim2.new(0, sz, 0, sz)
+		b.Position = UDim2.new(0, xPos, 0.5, -sz / 2)
+		b.BackgroundColor3 = bg
+		b.Text = txt
+		b.TextColor3 = col or Color3.new(1, 1, 1)
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = tSz
+		b.ZIndex = 17
+		Instance.new("UICorner", b).CornerRadius = UDim.new(1, 0)
+		return b
+	end
+
+	UI.hideAllBtn = makeDockBtn(5, btnS - 2, Color3.fromRGB(24, 27, 38), "👁️", nil, IS_MOBILE and 10.5 or 12)
+	UI.toggle = makeDockBtn(IS_MOBILE and 32 or 36, btnS, Color3.fromRGB(22, 26, 38), "2P", Color3.fromRGB(100, 210, 255), IS_MOBILE and 11 or 12.5)
+	Instance.new("UIStroke", UI.toggle).Color = Color3.fromRGB(100, 210, 255)
+
+	local badge2P = Instance.new("Frame", UI.toggle)
+	badge2P.Size = UDim2.new(0, 14, 0, 14)
+	badge2P.Position = UDim2.new(1, -9, 0, -3)
+	badge2P.BackgroundColor3 = Color3.fromRGB(255, 50, 75)
+	badge2P.Visible = false
+	badge2P.ZIndex = 20
+	Instance.new("UICorner", badge2P).CornerRadius = UDim.new(1, 0)
+	local badge2PLbl = Instance.new("TextLabel", badge2P)
+	badge2PLbl.Size = UDim2.new(1, 0, 1, 0)
+	badge2PLbl.BackgroundTransparency = 1
+	badge2PLbl.Text = "0"
+	badge2PLbl.TextColor3 = Color3.new(1, 1, 1)
+	badge2PLbl.Font = Enum.Font.GothamBold
+	badge2PLbl.TextSize = 8.5
+	badge2PLbl.ZIndex = 21
+
+	UI.aiDockBtn = makeDockBtn(IS_MOBILE and 62 or 72, btnS, Color3.fromRGB(22, 32, 46), "🤖", nil, IS_MOBILE and 12 or 14)
+	Instance.new("UIStroke", UI.aiDockBtn).Color = Color3.fromRGB(0, 230, 200)
+
+	UI.menuCircleBtn = makeDockBtn(IS_MOBILE and 92 or 108, btnS + 2, Color3.fromRGB(32, 28, 18), "⚡", Color3.fromRGB(255, 209, 102), IS_MOBILE and 13 or 15)
+	Instance.new("UIStroke", UI.menuCircleBtn).Color = Color3.fromRGB(255, 209, 102)
+
+	local quickGridFrame = Instance.new("Frame", gui)
+	quickGridFrame.Position = UDim2.new(0, STATE.dockPosX, 0, STATE.dockPosY + dockH + 6)
+	quickGridFrame.Size = UDim2.new(0, 214, 0, 164)
+	quickGridFrame.Visible = false
+	quickGridFrame.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
+	quickGridFrame.ZIndex = 35
+	Instance.new("UICorner", quickGridFrame).CornerRadius = UDim.new(0, 14)
+	Instance.new("UIStroke", quickGridFrame).Color = Color3.fromRGB(255, 209, 102)
+	UI.quickGridFrame = quickGridFrame
+
+	local qgPad = Instance.new("UIPadding", quickGridFrame)
+	qgPad.PaddingTop = UDim.new(0, 8)
+	qgPad.PaddingBottom = UDim.new(0, 8)
+	qgPad.PaddingLeft = UDim.new(0, 8)
+	qgPad.PaddingRight = UDim.new(0, 8)
+
+	local qgLayout = Instance.new("UIGridLayout", quickGridFrame)
+	qgLayout.CellSize = UDim2.new(0, 44, 0, 44)
+	qgLayout.CellPadding = UDim2.new(0, 6, 0, 6)
+	qgLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+
+	local function makeGridCircle(iconTxt, subTxt, col)
+		local b = Instance.new("TextButton", quickGridFrame)
+		b.BackgroundColor3 = Color3.fromRGB(24, 27, 38)
+		b.Text = ""
+		b.ZIndex = 36
+		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 11)
+		local s = Instance.new("UIStroke", b)
+		s.Color = col
+		local ic = Instance.new("TextLabel", b)
+		ic.Size = UDim2.new(1, 0, 0, 22)
+		ic.Position = UDim2.new(0, 0, 0, 3)
+		ic.BackgroundTransparency = 1
+		ic.Text = iconTxt
+		ic.TextSize = 15
+		ic.ZIndex = 37
+		local lb = Instance.new("TextLabel", b)
+		lb.Size = UDim2.new(1, 0, 0, 13)
+		lb.Position = UDim2.new(0, 0, 0, 26)
+		lb.BackgroundTransparency = 1
+		lb.Text = subTxt
+		lb.TextColor3 = col
+		lb.Font = Enum.Font.GothamBold
+		lb.TextSize = 9
+		lb.ZIndex = 37
+		return b, s
+	end
+
+	UI.extMsgsBtn = makeGridCircle("📩", "رسائل", Color3.fromRGB(255, 209, 102))
+	UI.extGlobalBtn = makeGridCircle("🌍", "عالمي", Color3.fromRGB(6, 214, 160))
+	UI.extAurasBtn = makeGridCircle("🌌", "هالات", Color3.fromRGB(255, 195, 90))
+	UI.extDuelBtn = makeGridCircle("⚔️", "تحدي", Color3.fromRGB(255, 95, 95))
+	UI.extDanceBtn = makeGridCircle("💃", "رقص", Color3.fromRGB(255, 165, 60))
+	UI.extSoundsBtn = makeGridCircle("🔊", "أصوات", Color3.fromRGB(100, 210, 255))
+	UI.extAvatarBtn = makeGridCircle("👤", "حسابي", Color3.fromRGB(180, 220, 255))
+	UI.extStyleBtn, UI.extStyleStroke = makeGridCircle("🎨", "لون", Color3.fromRGB(199, 125, 255))
+	UI.extCamBtn = makeGridCircle("📸", "تصوير", Color3.fromRGB(255, 105, 140))
+	UI.extRadarBtn = makeGridCircle("🧭", "رادار", Color3.fromRGB(80, 240, 160))
+	UI.extCmdsBtn = makeGridCircle("📓", "أوامر", Color3.fromRGB(255, 110, 180))
+	UI.extAboutBtn = makeGridCircle("👑", "عنا", Color3.fromRGB(255, 215, 0))
+
+	local badgeDM = Instance.new("Frame", UI.extMsgsBtn)
+	badgeDM.Size = UDim2.new(0, 16, 0, 16)
+	badgeDM.Position = UDim2.new(1, -11, 0, -4)
+	badgeDM.BackgroundColor3 = Color3.fromRGB(255, 45, 75)
+	badgeDM.Visible = false
+	badgeDM.ZIndex = 39
+	Instance.new("UICorner", badgeDM).CornerRadius = UDim.new(1, 0)
+	local badgeDMLbl = Instance.new("TextLabel", badgeDM)
+	badgeDMLbl.Size = UDim2.new(1, 0, 1, 0)
+	badgeDMLbl.BackgroundTransparency = 1
+	badgeDMLbl.Text = "0"
+	badgeDMLbl.TextColor3 = Color3.new(1, 1, 1)
+	badgeDMLbl.Font = Enum.Font.GothamBold
+	badgeDMLbl.TextSize = 9
+	badgeDMLbl.ZIndex = 40
+
+	local dotLightning = Instance.new("Frame", UI.menuCircleBtn)
+	dotLightning.Size = UDim2.new(0, 9, 0, 9)
+	dotLightning.Position = UDim2.new(1, -6, 0, -1)
+	dotLightning.BackgroundColor3 = Color3.fromRGB(255, 45, 75)
+	dotLightning.Visible = false
+	dotLightning.ZIndex = 20
+	Instance.new("UICorner", dotLightning).CornerRadius = UDim.new(1, 0)
+
+	FN.addUnread2P = function()
+		STATE.unreadTotal2P = STATE.unreadTotal2P + 1
+		badge2PLbl.Text = tostring(STATE.unreadTotal2P)
+		badge2P.Visible = true
+	end
+	FN.clearUnread2P = function()
+		STATE.unreadTotal2P = 0
+		badge2P.Visible = false
+	end
+	FN.addUnreadDM = function()
+		STATE.unreadPrivateDM = STATE.unreadPrivateDM + 1
+		badgeDMLbl.Text = tostring(STATE.unreadPrivateDM)
+		badgeDM.Visible = true
+		dotLightning.Visible = true
+	end
+	FN.clearUnreadDM = function()
+		STATE.unreadPrivateDM = 0
+		badgeDM.Visible = false
+		dotLightning.Visible = false
+	end
+
+	local circlesOpen = false
+	UI.menuCircleBtn.MouseButton1Click:Connect(function()
+		FN.playClickSound()
+		circlesOpen = not circlesOpen
+		UI.menuCircleBtn.Text = circlesOpen and "✕" or "⚡"
+		quickGridFrame.Position = UDim2.new(0, math.clamp(smartDock.Position.X.Offset, 6, camView.X - 224), 0, smartDock.Position.Y.Offset + dockH + 6)
+		quickGridFrame.Visible = circlesOpen
+	end)
+end
+
 do
 	local curTheme = THEMES[STATE.selectedThemeIndex] or THEMES[1]
 	local fullW = IS_MOBILE and 300 or 355
